@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 
-VERSION = '0.6.2'
+VERSION = '0.6.3'
 
 
 def load_env():
@@ -1537,13 +1537,9 @@ def handle_request(req):
 
 
 def main():
-    keepalive = '--keepalive' in sys.argv[1:]
     while True:
         line = sys.stdin.readline()
         if line == '':
-            if keepalive:
-                time.sleep(3)
-                continue
             break
 
         line = line.strip()

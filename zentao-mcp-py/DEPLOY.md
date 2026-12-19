@@ -86,19 +86,15 @@ AI agent 依据 git 提交记录维护禅道项目管理：提交关联任务 / 
    GIT_AUTHOR_MAP=<本机 git 作者转禅道账号，如 zhangsan@co.com:zhangsan>
    ```
 
-3. 注册到 MCP 客户端。Qoder：
+3. 注册到 MCP 客户端：
 
-   ```bash
-   qodercli mcp add zentao -s user -t stdio -- python3 ~/tools/zentao-mcp-py/mcp.py --keepalive
-   ```
-
-   通用 stdio JSON（Claude Desktop / Cursor 等）：
+   通用 stdio JSON（Claude Desktop / Cursor / Zed 等）：
 
    ```json
-   {"mcpServers": {"zentao": {"command": "python3", "args": ["~/tools/zentao-mcp-py/mcp.py", "--keepalive"]}}}
+   {"mcpServers": {"zentao": {"command": "python3", "args": ["~/tools/zentao-mcp-py/mcp.py"]}}}
    ```
 
-   `--keepalive` 必须保留：客户端关闭 stdin 后进程保活等待复用（Qoder 进程模型需要）。Windows 以 `python` 替代 `python3`。
+   客户端关闭 stdin 后进程立即退出。Windows 以 `python` 替代 `python3`。
 
 ## 三、部署验证
 

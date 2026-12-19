@@ -31,26 +31,20 @@ GIT_AUTHOR_MAP=you@example.com:your-account # 本机 git 作者 -> 禅道账号�
 
 ## 接入 MCP 客户端
 
-Qoder：
-
-```bash
-qodercli mcp add zentao -s user -t stdio -- python3 <path>/zentao-mcp-py/mcp.py --keepalive
-```
-
-通用 stdio JSON（Claude Desktop / Cursor 等）：
+通用 stdio JSON（Claude Desktop / Cursor / Zed 等）：
 
 ```json
 {
   "mcpServers": {
     "zentao": {
       "command": "python3",
-      "args": ["/path/to/zentao-mcp-py/mcp.py", "--keepalive"]
+      "args": ["/path/to/zentao-mcp-py/mcp.py"]
     }
   }
 }
 ```
 
-说明：`--keepalive` 使进程在 stdin 被客户端关闭后保活等待复用（Qoder 的 MCP 进程模型需要；对标准客户端无副作用）。Windows 环境请将 `python3` 换为 `python`。
+说明：客户端关闭 stdin 后进程立即退出；Windows 环境请将 `python3` 换为 `python`。
 
 ## 工具清单（68 个）
 
