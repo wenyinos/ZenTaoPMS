@@ -88,7 +88,7 @@ AI agent 依据 git 提交记录维护禅道项目管理：提交关联任务 / 
 
 3. 注册到 MCP 客户端：
 
-   通用 stdio JSON（Claude Desktop / Cursor / Zed 等）：
+   通用 stdio JSON（任意标准 stdio MCP 客户端）：
 
    ```json
    {"mcpServers": {"zentao": {"command": "python3", "args": ["~/tools/zentao-mcp-py/mcp.py"]}}}

@@ -16,6 +16,13 @@
     <input type='hidden' name='generate' value='1' />
     <table class='table table-form'>
       <tr>
+        <th class='text-right w-120px'><?php echo $lang->my->mcpClientTitle;?></th>
+        <td>
+          <a href='<?php echo $clientDownloadUrl;?>' target='_blank' class='btn'><i class='icon-download-alt'></i> <?php echo $lang->my->mcpClientDownload;?></a>
+          <div class='text-muted'><?php echo $lang->my->mcpClientHint;?></div>
+        </td>
+      </tr>
+      <tr>
         <th class='text-right w-120px'><?php echo $lang->my->mcpAccount;?></th>
         <td><?php echo $account;?>&nbsp;<span class='text-muted'>(<?php echo $realname;?>)</span></td>
       </tr>

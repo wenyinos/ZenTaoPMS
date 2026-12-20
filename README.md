@@ -1,8 +1,8 @@
-# WenYinOS ZenTaoPMS 9.10.6
+# WenYinOS ZenTaoPMS 9.10.7
 
 English | [简体中文](README.zh-CN.md)
 
-> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.10.6` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports (see below).
+> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.10.7` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports (see below).
 >
 > **Maintenance status (2026-10-27)**: 9.10.x has been merged into `main` and is now the maintained line; `9.9.x` is end-of-life and no longer receives fixes. Historical versions remain available as tags/releases.
 
@@ -22,6 +22,14 @@ Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **
 - QA management: bugs, test cases, test tasks
 - Document and knowledge management
 - User, organization, and daily collaboration support
+
+## What's New (9.10.6 → 9.10.7)
+
+> This release is an **MCP onboarding improvement** (client 0.6.3). No database schema changes; extract over an existing deployment.
+
+- **MCP Key page download entry**: a "Download MCP Client Package" button on **My → MCP Key** opens the latest GitHub Release page for the full package and the standalone `zentao-mcp-client-*.zip`.
+- **Generic client wording**: page and docs no longer name specific MCP hosts; setup now targets any standard stdio MCP client.
+- **Client 0.6.3**: `--keepalive` removed — the client exits immediately on stdin EOF instead of polling every 3 seconds, leaving no orphan processes.
 
 ## What's New (9.10.5 → 9.10.6)
 
@@ -89,7 +97,7 @@ This build integrates with the **WenYin Open Source Community unified authentica
 
 This build ships an MCP (Model Context Protocol) service that lets AI agents maintain ZenTao project management directly from git commits — linking commits to tasks/stories/bugs, driving task status flow and logging effort.
 
-- Client: [`zentao-mcp-py/`](./zentao-mcp-py/) — a single-file Python client (standard library only; requires just `python3` and `git`). Works with any standard stdio MCP host (Claude Desktop, Cursor, Zed, ...).
+- Client: [`zentao-mcp-py/`](./zentao-mcp-py/) — a single-file Python client (standard library only; requires just `python3` and `git`). Works with any standard stdio MCP client.
 - Server side: [`module/mcp/`](./module/mcp/) — self-contained signed endpoints (double MD5 + timestamp freshness ±300s, no user session). **Personal keys only (single channel)**: every account generates its own key in-app at **My → MCP Key** ([`module/my/ext/`](./module/my/ext/), stored in `zt_config`) and puts it in its client's `MCP_SECRET`. All requests — reads and writes — must be signed with a personal key, writes must use the key of the account they claim as `actor` (so no one can impersonate another account), and an account without a key simply cannot use MCP. There is **no shared/team key and no `MCP_STRICT` switch**. Each client keeps its own account and git-author mapping for attribution; per-repo sync state and commit-log assembly live server-side. Optional `MCP_READONLY` / `MCP_IPS` hardening.
 - Setup and the full tool list (68 tools): see [`zentao-mcp-py/README.md`](./zentao-mcp-py/README.md), [`zentao-mcp-py/AGENT-GUIDE.md`](./zentao-mcp-py/AGENT-GUIDE.md) and [`AGENTS.md`](./AGENTS.md).
 

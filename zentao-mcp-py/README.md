@@ -31,7 +31,7 @@ GIT_AUTHOR_MAP=you@example.com:your-account # 本机 git 作者 -> 禅道账号�
 
 ## 接入 MCP 客户端
 
-通用 stdio JSON（Claude Desktop / Cursor / Zed 等）：
+通用 stdio JSON（任意标准 stdio MCP 客户端）：
 
 ```json
 {

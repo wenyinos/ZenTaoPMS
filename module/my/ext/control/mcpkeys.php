@@ -23,12 +23,13 @@ class my extends control
 
         $secret = $mcp->getUserSecret($account);
 
-        $this->view->title           = $this->lang->my->mcpkeys;
-        $this->view->account         = $account;
-        $this->view->realname        = $this->app->user->realname;
-        $this->view->secret          = $secret;
-        $this->view->envText         = $this->buildEnvText($secret, $account);
-        $this->view->position[]      = $this->lang->my->mcpkeys;
+        $this->view->title             = $this->lang->my->mcpkeys;
+        $this->view->account           = $account;
+        $this->view->realname          = $this->app->user->realname;
+        $this->view->secret            = $secret;
+        $this->view->envText           = $this->buildEnvText($secret, $account);
+        $this->view->clientDownloadUrl = 'https://github.com/wenyinos/ZenTaoPMS/releases/latest';
+        $this->view->position[]        = $this->lang->my->mcpkeys;
         $this->display();
     }
 
