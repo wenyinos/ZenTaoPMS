@@ -1388,7 +1388,7 @@ class docModel extends model
         if(empty($docGroups))
         {
             $docs = $this->dao->select('*')->from(TABLE_DOC)
-                ->where('lib')->eq((int)$libID)
+                ->where('lib')->eq((string)(int)$libID)
                 ->andWhere('deleted')->eq(0)
                 ->fetchAll();
             $docGroups = array();
@@ -1685,7 +1685,7 @@ class docModel extends model
             ->leftJoin(TABLE_DOCLIB)->alias('t2')->on('t1.lib = t2.id')
             ->leftJoin(TABLE_MODULE)->alias('t3')->on('t1.module = t3.id')
             ->where('t1.deleted')->eq(0)
-            ->andWhere('t1.lib')->eq((int)$scope)
+            ->andWhere('t1.lib')->eq((string)(int)$scope)
             ->orderBy($orderBy)
             ->page($pager)
             ->fetchAll('id');

@@ -488,8 +488,11 @@ class reportModel extends model
      */
     public function getUserYearLogins($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01 00:00:00";
+        $end   = "{$year}-12-31 23:59:59";
         return $this->dao->select('COUNT(1) AS count')->from(TABLE_ACTION)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->andWhere('action')->eq('login')
             ->beginIF($accounts)->andWhere('actor')->in($accounts)->fi()
             ->fetch('count');
@@ -505,8 +508,11 @@ class reportModel extends model
      */
     public function getUserYearActions($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01 00:00:00";
+        $end   = "{$year}-12-31 23:59:59";
         return $this->dao->select('COUNT(1) AS count')->from(TABLE_ACTION)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->beginIF($accounts)->andWhere('actor')->in($accounts)->fi()
             ->fetch('count');
     }
@@ -523,9 +529,12 @@ class reportModel extends model
      */
     public function getUserYearTodos($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01";
+        $end   = "{$year}-12-31";
         return $this->dao->select("COUNT(1) AS count, SUM(IF(`status` IN ('wait','doing'), 1, 0)) AS `undone`, SUM(IF(`status` IN ('done','closed'), 1, 0)) AS `done`")
             ->from(TABLE_TODO)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->beginIF($accounts)->andWhere('account')->in($accounts)->fi()
             ->fetch();
     }
@@ -543,8 +552,11 @@ class reportModel extends model
      */
     public function getUserYearEfforts($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01";
+        $end   = "{$year}-12-31";
         $effort = $this->dao->select('COUNT(1) AS count, SUM(consumed) AS consumed')->from(TABLE_TASKESTIMATE)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->beginIF($accounts)->andWhere('account')->in($accounts)->fi()
             ->fetch();
 
@@ -562,9 +574,12 @@ class reportModel extends model
      */
     public function getUserYearContributions($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01 00:00:00";
+        $end   = "{$year}-12-31 23:59:59";
         $contributions = $this->config->report->annualData['contributions'];
         $stmt = $this->dao->select('objectType, action')->from(TABLE_ACTION)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->andWhere('objectType')->in(array_keys($contributions))
             ->beginIF($accounts)->andWhere('actor')->in($accounts)->fi()
             ->query();
@@ -592,9 +607,12 @@ class reportModel extends model
      */
     public function getUserYearContributionCount($accounts, $year)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01 00:00:00";
+        $end   = "{$year}-12-31 23:59:59";
         $countTypes = $this->config->report->annualData['contributionCount'];
         $stmt = $this->dao->select('objectType, action')->from(TABLE_ACTION)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->andWhere('objectType')->in(array_keys($countTypes))
             ->beginIF($accounts)->andWhere('actor')->in($accounts)->fi()
             ->query();
@@ -635,10 +653,13 @@ class reportModel extends model
      */
     public function getYearObjectStat($accounts, $year, $objectType)
     {
+        $year  = (int)$year;
+        $start = "{$year}-01-01 00:00:00";
+        $end   = "{$year}-12-31 23:59:59";
         $table = $this->config->objectTables[$objectType];
 
         $statusStat = $this->dao->select('status, COUNT(1) AS count')->from($table)
-            ->where('LEFT(openedDate, 4)')->eq($year)
+            ->where('openedDate')->ge($start)->andWhere('openedDate')->le($end)
             ->beginIF($objectType == 'task')->andWhere('parent')->eq(0)->fi()
             ->beginIF($objectType == 'story')->andWhere('product')->gt(0)->fi()
             ->beginIF($objectType == 'task')->andWhere('project')->gt(0)->fi()
@@ -647,7 +668,7 @@ class reportModel extends model
             ->fetchPairs('status', 'count');
 
         $actionStat = $this->dao->select('LEFT(date, 7) AS month, COUNT(1) AS count')->from(TABLE_ACTION)
-            ->where('LEFT(date, 4)')->eq($year)
+            ->where('date')->ge($start)->andWhere('date')->le($end)
             ->andWhere('objectType')->eq($objectType)
             ->beginIF($accounts)->andWhere('actor')->in($accounts)->fi()
             ->groupBy('month')

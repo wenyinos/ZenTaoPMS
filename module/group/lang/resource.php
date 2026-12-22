@@ -58,6 +58,8 @@ $lang->moduleOrder[180] = 'misc';
 $lang->moduleOrder[185] = 'backup';
 $lang->moduleOrder[190] = 'cron';
 $lang->moduleOrder[191] = 'errorlog';
+$lang->moduleOrder[192] = 'pivot';
+$lang->moduleOrder[193] = 'repohook';
 $lang->moduleOrder[195] = 'dev';
 $lang->moduleOrder[200] = 'message';
 
@@ -1554,3 +1556,24 @@ if($config->global->flow == 'onlyTest')
     $lang->resource->product->build = 'build';
     $lang->product->methodOrder[5]  = 'build';
 }
+
+/* 9.10.x 新增权限注册补齐 */
+if(isset($lang->resource->project))
+{
+    $lang->resource->project->gantt       = 'gantt';
+    $lang->resource->project->kanbanOrder = 'kanbanOrder';
+}
+if(isset($lang->resource->report))
+{
+    $lang->resource->report->annualData = 'annualData';
+}
+if(isset($lang->resource->release))
+{
+    $lang->resource->release->changelog = 'changelog';
+}
+if(!isset($lang->resource->repohook)) $lang->resource->repohook = new stdclass();
+$lang->resource->repohook->browse = 'browse';
+$lang->resource->repohook->create = 'create';
+$lang->resource->repohook->edit   = 'edit';
+$lang->resource->repohook->delete = 'delete';
+$lang->resource->repohook->log    = 'log';

@@ -44,6 +44,10 @@ class upgradeModel extends model
         /* 9.10.3 新增：代码平台 Webhook 接收端两张表（幂等）。 */
         $this->createRepoHookTables();
 
+        /* 9.10.7 安全与性能治理：复合索引、权限收敛、InnoDB/utf8mb4/主键/扩列（幂等）。 */
+        $this->upgradeSchemaIndexesAndSeeds();
+        $this->upgradeSchemaModernization();
+
         switch($fromVersion)
         {
             case '9_8_3_1':
@@ -55,6 +59,131 @@ class upgradeModel extends model
 
         $this->deletePatch();
         $this->clearModelCache();
+    }
+
+    /**
+     * Wave 4A: Add composite indexes, drop redundant idx_requestID, and revoke api/getModel from groups 2-10 (idempotent).
+     *
+     * @access public
+     * @return void
+     */
+    public function upgradeSchemaIndexesAndSeeds()
+    {
+        $db     = $this->config->db->name;
+        $prefix = $this->config->db->prefix;
+
+        $indexDefs = array(
+            'action'       => array('idx_object_date' => '(`objectType`, `objectID`, `date`)', 'idx_actor_date' => '(`actor`, `date`)'),
+            'bug'          => array('idx_prod_del_stat' => '(`product`, `deleted`, `status`)', 'idx_assign_del_stat' => '(`assignedTo`, `deleted`, `status`)'),
+            'task'         => array('idx_proj_del_stat' => '(`project`, `deleted`, `status`)', 'idx_assign_del_stat' => '(`assignedTo`, `deleted`, `status`)'),
+            'story'        => array('idx_prod_del_stat' => '(`product`, `deleted`, `status`)'),
+            'doc'          => array('idx_lib_del' => '(`lib`, `deleted`)'),
+            'docaction'    => array('idx_actor_date' => '(`actor`, `date`)'),
+            'taskestimate' => array('idx_account_date' => '(`account`, `date`)'),
+            'errorlogreq'  => array('idx_module_date' => '(`module`, `createdDate`)'),
+            'repohooklog'  => array('idx_hook_date' => '(`hookID`, `createdDate`)'),
+        );
+
+        foreach($indexDefs as $suffix => $indexes)
+        {
+            $tbl = $prefix . $suffix;
+            $hasTbl = $this->dao->select('COUNT(*) AS c')->from('information_schema.tables')->where('table_schema')->eq($db)->andWhere('table_name')->eq($tbl)->fetch('c');
+            if(!$hasTbl) continue;
+
+            foreach($indexes as $idxName => $cols)
+            {
+                $hasIdx = $this->dao->select('COUNT(*) AS c')->from('information_schema.statistics')->where('table_schema')->eq($db)->andWhere('table_name')->eq($tbl)->andWhere('index_name')->eq($idxName)->fetch('c');
+                if($hasIdx) continue;
+                try { $this->dbh->exec("ALTER TABLE `{$tbl}` ADD INDEX `{$idxName}` {$cols}"); }
+                catch(PDOException $e) { self::$errors[] = $e->getMessage(); }
+            }
+        }
+
+        /* Drop redundant idx_requestID on errorlogreq (covered by uk_requestID_md5). */
+        $errReqTbl = $prefix . 'errorlogreq';
+        $hasRedundant = $this->dao->select('COUNT(*) AS c')->from('information_schema.statistics')->where('table_schema')->eq($db)->andWhere('table_name')->eq($errReqTbl)->andWhere('index_name')->eq('idx_requestID')->fetch('c');
+        if($hasRedundant)
+        {
+            try { $this->dbh->exec("ALTER TABLE `{$errReqTbl}` DROP INDEX `idx_requestID`"); }
+            catch(PDOException $e) { self::$errors[] = $e->getMessage(); }
+        }
+
+        /* Revoke legacy api/getModel from non-admin groups 2-10. */
+        try { $this->dbh->exec("DELETE FROM `{$prefix}grouppriv` WHERE `group` BETWEEN 2 AND 10 AND `module` = 'api' AND `method` IN ('getModel', 'sql', 'debug')"); }
+        catch(PDOException $e) { self::$errors[] = $e->getMessage(); }
+    }
+
+    /**
+     * Wave 4B: Column widening, missing primary keys, MyISAM->InnoDB and utf8->utf8mb4 (idempotent).
+     *
+     * @access public
+     * @return void
+     */
+    public function upgradeSchemaModernization()
+    {
+        $db     = $this->config->db->name;
+        $prefix = $this->config->db->prefix;
+
+        /* 1. Widen critical columns safely. */
+        $colChanges = array(
+            array('user', 'password', "VARCHAR(255) NOT NULL DEFAULT ''"),
+            array('user', 'ip',       "VARCHAR(45) NOT NULL DEFAULT ''"),
+            array('repohooklog', 'payload', "MEDIUMTEXT"),
+        );
+        foreach($colChanges as $chg)
+        {
+            list($suffix, $col, $def) = $chg;
+            $tbl = $prefix . $suffix;
+            $info = $this->dao->select('COLUMN_TYPE, CHARACTER_MAXIMUM_LENGTH')->from('information_schema.columns')
+                ->where('table_schema')->eq($db)->andWhere('table_name')->eq($tbl)->andWhere('column_name')->eq($col)->fetch();
+            if(!$info) continue;
+            if($col === 'password' and (int)$info->CHARACTER_MAXIMUM_LENGTH >= 255) continue;
+            if($col === 'ip' and (int)$info->CHARACTER_MAXIMUM_LENGTH >= 45) continue;
+            if($col === 'payload' and stripos((string)$info->COLUMN_TYPE, 'mediumtext') !== false) continue;
+            try { $this->dbh->exec("ALTER TABLE `{$tbl}` MODIFY COLUMN `{$col}` {$def}"); }
+            catch(PDOException $e) { self::$errors[] = $e->getMessage(); }
+        }
+
+        /* 2. Add missing composite PRIMARY KEY on 6 legacy tables (only when table has no PK). */
+        $pkDefs = array(
+            'grouppriv'    => '(`group`, `module`, `method`)',
+            'projectstory' => '(`project`, `story`)',
+            'storyspec'    => '(`story`, `version`)',
+            'storystage'   => '(`story`, `branch`)',
+            'suitecase'    => '(`suite`, `case`)',
+            'usergroup'    => '(`account`, `group`)',
+        );
+        foreach($pkDefs as $suffix => $pkCols)
+        {
+            $tbl = $prefix . $suffix;
+            $hasTbl = $this->dao->select('COUNT(*) AS c')->from('information_schema.tables')->where('table_schema')->eq($db)->andWhere('table_name')->eq($tbl)->andWhere('table_type')->eq('BASE TABLE')->fetch('c');
+            if(!$hasTbl) continue;
+            $hasPK = $this->dao->select('COUNT(*) AS c')->from('information_schema.table_constraints')->where('table_schema')->eq($db)->andWhere('table_name')->eq($tbl)->andWhere('constraint_type')->eq('PRIMARY KEY')->fetch('c');
+            if($hasPK) continue;
+            try { $this->dbh->exec("ALTER TABLE `{$tbl}` ADD PRIMARY KEY {$pkCols}"); }
+            catch(PDOException $e) { self::$errors[] = $e->getMessage() . " ({$tbl})"; }
+        }
+
+        /* 3. Convert MyISAM base tables to InnoDB ROW_FORMAT=DYNAMIC (skip views). */
+        $tables = $this->dao->select('TABLE_NAME, ENGINE, TABLE_COLLATION')->from('information_schema.tables')
+            ->where('table_schema')->eq($db)
+            ->andWhere('table_type')->eq('BASE TABLE')
+            ->fetchAll();
+        foreach($tables as $t)
+        {
+            $tName = $t->TABLE_NAME;
+            if($prefix !== '' and strpos($tName, $prefix) !== 0) continue;
+            if(strcasecmp((string)$t->ENGINE, 'MyISAM') === 0)
+            {
+                try { $this->dbh->exec("ALTER TABLE `{$tName}` ENGINE=InnoDB ROW_FORMAT=DYNAMIC"); }
+                catch(PDOException $e) { self::$errors[] = $e->getMessage() . " (ENGINE {$tName})"; }
+            }
+            if(stripos((string)$t->TABLE_COLLATION, 'utf8mb4') !== 0)
+            {
+                try { $this->dbh->exec("ALTER TABLE `{$tName}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"); }
+                catch(PDOException $e) { self::$errors[] = $e->getMessage() . " (CHARSET {$tName})"; }
+            }
+        }
     }
 
     /**

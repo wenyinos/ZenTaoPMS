@@ -1491,13 +1491,13 @@ class commonModel extends model
      */
     public function checkIP($ipWhiteList = '')
     {
-        $ip = trim((string)$this->server->remote_addr);
-        if($ip === '') return false;
-
         if(!$ipWhiteList) $ipWhiteList = $this->config->ipWhiteList;
         $ipWhiteList = trim((string)$ipWhiteList);
-        if($ipWhiteList === '') return false;
         if($ipWhiteList === '*') return true;
+        if($ipWhiteList === '') return false;
+
+        $ip = trim((string)$this->server->remote_addr);
+        if($ip === '') return (PHP_SAPI === 'cli' or defined('IN_SHELL'));
 
         $ipBin  = @inet_pton($ip);
         $ipLong = ip2long($ip);
