@@ -405,6 +405,12 @@ class svnModel extends model
      */
     public function diff($url, $revision)
     {
+        $revision = (int)$revision;
+        if($revision <= 0) return false;
+
+        $url = (string)$url;
+        if($url === '' or preg_match('/[\0\r\n]/', $url) or $url[0] === '-') return false;
+
         $repo = $this->getRepoByURL($url);
         if(!$repo) return false;
 
@@ -412,13 +418,13 @@ class svnModel extends model
         if(empty($this->client)) return false;
         putenv('LC_CTYPE=en_US.UTF-8');
 
-        $oldRevision = $revision - 1;
+        $oldRevision = max(0, $revision - 1);
 
         $url = str_replace('%2F', '/', urlencode($url));
         $url = str_replace('%3A', ':', $url);
 
-        $cmd = $this->client . " diff -r $oldRevision:$revision $url 2>&1";
-        $diff = `$cmd`;
+        $cmd  = escapeshellcmd($this->client) . " diff -r {$oldRevision}:{$revision} -- " . escapeshellarg($url) . ' 2>&1';
+        $diff = shell_exec($cmd);
 
         $encoding = isset($repo->encoding) ? $repo->encoding : 'utf-8';
         if($encoding and $encoding != 'utf-8') $diff = helper::convertEncoding($diff, $encoding);
@@ -436,6 +442,12 @@ class svnModel extends model
      */
     public function cat($url, $revision)
     {
+        $revision = (int)$revision;
+        if($revision <= 0) return false;
+
+        $url = (string)$url;
+        if($url === '' or preg_match('/[\0\r\n]/', $url) or $url[0] === '-') return false;
+
         $repo = $this->getRepoByURL($url);
         if(!$repo) return false;
 
@@ -447,8 +459,8 @@ class svnModel extends model
         $url = str_replace('%2F', '/', urlencode($url));
         $url = str_replace('%3A', ':', $url);
 
-        $cmd  = $this->client . " cat $url@$revision 2>&1";
-        $code = `$cmd`;
+        $cmd  = escapeshellcmd($this->client) . ' cat -- ' . escapeshellarg($url . '@' . $revision) . ' 2>&1';
+        $code = shell_exec($cmd);
 
         $encoding = isset($repo->encoding) ? $repo->encoding : 'utf-8';
         if($encoding and $encoding != 'utf-8') $code = helper::convertEncoding($code, $encoding);

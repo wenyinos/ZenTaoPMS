@@ -155,7 +155,6 @@ class commonModel extends model
         if($module == 'sso' and $method == 'bind') return true;
         if($module == 'sso' and $method == 'gettodolist') return true;
         if($module == 'block' and $method == 'main') return true;
-        if($module == 'file' and $method == 'read') return true;
         /* 命令行升级通道：CLI 下没有登录态（框架把用户置为 guest），若不放行，
            README 里 `php bin/ztcli 'http://host/upgrade-execute.html'` 会被权限守卫拒绝、
            静默失败。仅放行 CLI 下的 upgrade 两个方法，Web 路径不受影响
@@ -1492,37 +1491,64 @@ class commonModel extends model
      */
     public function checkIP($ipWhiteList = '')
     {
-        $ip = $this->server->remote_addr;
+        $ip = trim((string)$this->server->remote_addr);
+        if($ip === '') return false;
 
         if(!$ipWhiteList) $ipWhiteList = $this->config->ipWhiteList;
+        $ipWhiteList = trim((string)$ipWhiteList);
+        if($ipWhiteList === '') return false;
+        if($ipWhiteList === '*') return true;
 
-        /* If the ip white list is '*'. */
-        if($ipWhiteList == '*') return true;
+        $ipBin  = @inet_pton($ip);
+        $ipLong = ip2long($ip);
 
-        /* The ip is same as ip in white list. */
-        if($ip == $ipWhiteList) return true;
-
-        /* If the ip in white list is like 192.168.1.1-192.168.1.10. */
-        if(strpos($ipWhiteList, '-') !== false)
+        foreach(explode(',', $ipWhiteList) as $rule)
         {
-            list($min, $max) = explode('-', $ipWhiteList);
-            $min = ip2long(trim($min));
-            $max = ip2long(trim($max));
-            $ip  = ip2long(trim($ip));
+            $rule = trim($rule);
+            if($rule === '') continue;
+            if($rule === '*') return true;
+            if($ip === $rule) return true;
 
-            return $ip >= $min and $ip <= $max;
+            /* IPv4 range: 192.168.1.1-192.168.1.10 */
+            if(strpos($rule, '-') !== false)
+            {
+                if($ipLong === false) continue;
+                $parts = explode('-', $rule, 2);
+                $min   = ip2long(trim($parts[0]));
+                $max   = ip2long(trim($parts[1]));
+                if($min === false or $max === false) continue;
+                if($ipLong >= $min && $ipLong <= $max) return true;
+                continue;
+            }
+
+            /* CIDR: IPv4 or IPv6 */
+            if(strpos($rule, '/') !== false)
+            {
+                if($ipBin === false) continue;
+                list($subnet, $maskStr) = explode('/', $rule, 2);
+                $subnet    = trim($subnet);
+                $maskStr   = trim($maskStr);
+                if(!ctype_digit($maskStr)) continue;
+                $subnetBin = @inet_pton($subnet);
+                if($subnetBin === false or strlen($subnetBin) !== strlen($ipBin)) continue;
+
+                $maxBits = strlen($ipBin) * 8;
+                $mask    = (int)$maskStr;
+                if($mask < 0 or $mask > $maxBits) continue;
+
+                $fullBytes = intdiv($mask, 8);
+                $remBits   = $mask % 8;
+                if($fullBytes > 0 and substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) continue;
+                if($remBits > 0)
+                {
+                    $byteMask = (0xFF << (8 - $remBits)) & 0xFF;
+                    if((ord($ipBin[$fullBytes]) & $byteMask) !== (ord($subnetBin[$fullBytes]) & $byteMask)) continue;
+                }
+                return true;
+            }
         }
 
-        /* If the ip in white list is in IP/CIDR format eg 127.0.0.1/24. Thanks to zcat. */
-        if(strpos($ipWhiteList, '/') == false) $ipWhiteList .= '/32';
-        list($ipWhiteList, $netmask) = explode('/', $ipWhiteList, 2);
-
-        $ip          = ip2long($ip);
-        $ipWhiteList = ip2long($ipWhiteList);
-        $wildcard    = pow(2, (32 - $netmask)) - 1;
-        $netmask     = ~ $wildcard;
-
-        return (($ip & $netmask) == ($ipWhiteList & $netmask));
+        return false;
     }
 
     /**

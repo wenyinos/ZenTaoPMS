@@ -68,11 +68,95 @@ class fileModel extends model
     public function getById($fileID)
     {
         $file = $this->dao->findById($fileID)->from(TABLE_FILE)->fetch();
+        if(!$file) return false;
 
         $realPathName   = $this->getRealPathName($file->pathname);
         $file->realPath = $this->savePath . $realPathName;
         $file->webPath  = $this->webPath . $realPathName;
         return $file;
+    }
+
+    /**
+     * Check object-level permission for a file attachment.
+     *
+     * @param  object|false $file
+     * @param  string       $action  read|write
+     * @access public
+     * @return bool
+     */
+    public function checkFilePriv($file, $action = 'read')
+    {
+        if(empty($file) or empty($this->app->user) or empty($this->app->user->account) or $this->app->user->account === 'guest')
+        {
+            return false;
+        }
+        if(!empty($this->app->user->admin)) return true;
+
+        $account    = $this->app->user->account;
+        $objectType = strtolower((string)$file->objectType);
+        $objectID   = (int)$file->objectID;
+
+        /* Unbound uploads (e.g. just pasted into editor before saving) are accessible only to their uploader. */
+        if($objectID <= 0)
+        {
+            return (isset($file->addedBy) and $file->addedBy === $account);
+        }
+
+        $canRead = true;
+        if($objectType === 'doc')
+        {
+            $doc = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq($objectID)->andWhere('deleted')->eq('0')->fetch();
+            $canRead = $doc ? $this->loadModel('doc')->checkPrivDoc($doc) : false;
+        }
+        elseif($objectType === 'product')
+        {
+            $products = $this->loadModel('product')->getPairs();
+            $canRead  = isset($products[$objectID]);
+        }
+        elseif(in_array($objectType, array('story', 'bug', 'release', 'productplan', 'case', 'testcase', 'testtask'), true))
+        {
+            $tableMap = array(
+                'story'       => TABLE_STORY,
+                'bug'         => TABLE_BUG,
+                'release'     => TABLE_RELEASE,
+                'productplan' => TABLE_PRODUCTPLAN,
+                'case'        => TABLE_CASE,
+                'testcase'    => TABLE_CASE,
+                'testtask'    => TABLE_TESTTASK,
+            );
+            $productID = (int)$this->dao->select('product')->from($tableMap[$objectType])->where('id')->eq($objectID)->fetch('product');
+            $products  = $this->loadModel('product')->getPairs();
+            $canRead   = ($productID > 0 and isset($products[$productID]));
+        }
+        elseif($objectType === 'project')
+        {
+            $projects = $this->loadModel('project')->getPairs();
+            $canRead  = isset($projects[$objectID]);
+        }
+        elseif(in_array($objectType, array('task', 'build', 'testreport'), true))
+        {
+            $tableMap = array(
+                'task'       => TABLE_TASK,
+                'build'      => TABLE_BUILD,
+                'testreport' => TABLE_TESTREPORT,
+            );
+            $projectID = (int)$this->dao->select('project')->from($tableMap[$objectType])->where('id')->eq($objectID)->fetch('project');
+            $projects  = $this->loadModel('project')->getPairs();
+            $canRead   = ($projectID > 0 and isset($projects[$projectID]));
+        }
+        elseif($objectType === 'todo')
+        {
+            $todo = $this->dao->select('account,assignedTo,private')->from(TABLE_TODO)->where('id')->eq($objectID)->fetch();
+            $canRead = ($todo and (!$todo->private or $todo->account === $account or $todo->assignedTo === $account));
+        }
+
+        if(!$canRead) return false;
+        if($action === 'write')
+        {
+            if(isset($file->addedBy) and $file->addedBy === $account) return true;
+            return commonModel::hasPriv('file', 'delete') or commonModel::hasPriv('file', 'edit');
+        }
+        return true;
     }
 
     /**

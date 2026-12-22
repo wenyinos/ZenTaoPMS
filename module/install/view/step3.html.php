@@ -13,19 +13,27 @@
 <?php
 if(!isset($error))
 {
+    $cfgRequestType = var_export((string)$requestType, true);
+    $cfgDbHost      = var_export((string)$dbHost, true);
+    $cfgDbPort      = var_export((string)$dbPort, true);
+    $cfgDbName      = var_export((string)$dbName, true);
+    $cfgDbUser      = var_export((string)$dbUser, true);
+    $cfgDbPassword  = var_export((string)$dbPassword, true);
+    $cfgDbPrefix    = var_export((string)$dbPrefix, true);
+    $cfgDefaultLang = var_export((string)$defaultLang, true);
     $configContent = <<<EOT
 <?php
 \$config->installed       = true;
 \$config->debug           = false;
-\$config->requestType     = '$requestType';
-\$config->db->host        = '$dbHost';
-\$config->db->port        = '$dbPort';
-\$config->db->name        = '$dbName';
-\$config->db->user        = '$dbUser';
-\$config->db->password    = '$dbPassword';
-\$config->db->prefix      = '$dbPrefix';
+\$config->requestType     = $cfgRequestType;
+\$config->db->host        = $cfgDbHost;
+\$config->db->port        = $cfgDbPort;
+\$config->db->name        = $cfgDbName;
+\$config->db->user        = $cfgDbUser;
+\$config->db->password    = $cfgDbPassword;
+\$config->db->prefix      = $cfgDbPrefix;
 \$config->webRoot         = getWebRoot();
-\$config->default->lang   = '$defaultLang';
+\$config->default->lang   = $cfgDefaultLang;
 EOT;
 }
 ?>

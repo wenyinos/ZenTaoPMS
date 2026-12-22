@@ -384,7 +384,9 @@ class installModel extends model
      */
     public function dbExists()
     {
-        $sql = "SHOW DATABASES like '{$this->config->db->name}'";
+        $dbName = (string)$this->config->db->name;
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', $dbName)) return false;
+        $sql = 'SHOW DATABASES LIKE ' . $this->dbh->quote($dbName);
         return $this->dbh->query($sql)->fetch();
     }
 
@@ -396,8 +398,10 @@ class installModel extends model
      */
     public function tableExits()
     {
-        $configTable = str_replace('`', "'", TABLE_CONFIG);
-        $sql = "SHOW TABLES FROM {$this->config->db->name} like $configTable";
+        $dbName = (string)$this->config->db->name;
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', $dbName)) return false;
+        $configTable = $this->dbh->quote(str_replace('`', '', TABLE_CONFIG));
+        $sql = "SHOW TABLES FROM `{$dbName}` LIKE $configTable";
         return $this->dbh->query($sql)->fetch();
     }
 
@@ -423,7 +427,9 @@ class installModel extends model
      */
     public function createDB($version)
     {
-        $sql = "CREATE DATABASE `{$this->config->db->name}`";
+        $dbName = (string)$this->config->db->name;
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', $dbName)) return false;
+        $sql = "CREATE DATABASE `{$dbName}`";
         if($version > 4.1) $sql .= " DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci";
         return $this->dbh->query($sql);
     }

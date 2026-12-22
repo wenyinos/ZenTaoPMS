@@ -35,6 +35,18 @@ class searchModel extends model
     }
 
     /**
+     * Validate a SQL identifier (table/column/module name).
+     *
+     * @param  mixed $name
+     * @access private
+     * @return bool
+     */
+    private function isValidIdentifier($name)
+    {
+        return is_string($name) and (bool)preg_match('/^[a-zA-Z0-9_]{1,64}$/', $name);
+    }
+
+    /**
      * Build the query to execute.
      * 
      * @access public
@@ -42,10 +54,22 @@ class searchModel extends model
      */
     public function buildQuery()
     {
+        /* Validate module name before using it as session key. */
+        $module = (string)$this->post->module;
+        if(!$this->isValidIdentifier($module)) return false;
+
+        $searchParams  = $this->session->searchParams;
+        $allowedFields = array();
+        if(is_array($searchParams) and isset($searchParams['module']) and $searchParams['module'] === $module and !empty($searchParams['searchFields']))
+        {
+            $decoded = json_decode($searchParams['searchFields'], true);
+            if(is_array($decoded)) $allowedFields = $decoded;
+        }
+
         /* Init vars. */
         $where      = '';
         $groupItems = $this->config->search->groupItems;
-        $groupAndOr = strtoupper($this->post->groupAndOr);
+        $groupAndOr = strtoupper((string)$this->post->groupAndOr);
         if($groupAndOr != 'AND' and $groupAndOr != 'OR') $groupAndOr = 'AND';
         $scoreNum = 0;
         for($i = 1; $i <= $groupItems * 2; $i ++)
@@ -60,8 +84,16 @@ class searchModel extends model
             $operatorName = "operator$i";
             $valueName    = "value$i";
 
+            /* Strictly validate field name against identifier regex and session whitelist when same module. */
+            $field = $this->post->$fieldName;
+            if(!$this->isValidIdentifier($field)) continue;
+            if(!empty($allowedFields) and !isset($allowedFields[$field])) continue;
+
+            /* Ensure value is scalar. */
+            if(isset($this->post->$valueName) and !is_scalar($this->post->$valueName)) continue;
+
             /* Skip empty values. */
-            if($this->post->$fieldName == 'activatedCount' and $this->post->$valueName == '0') $this->post->$valueName = 'ZERO';
+            if($field == 'activatedCount' and $this->post->$valueName == '0') $this->post->$valueName = 'ZERO';
             if($this->post->$valueName == false) continue;
             if($this->post->$valueName == 'null') $this->post->$valueName = '';  // Null is special, stands to empty.
             if($this->post->$valueName == 'ZERO') $this->post->$valueName = 0;   // ZERO is special, stands to 0.
@@ -69,11 +101,11 @@ class searchModel extends model
             $scoreNum += 1;
 
             /* Set and or. */
-            $andOr = strtoupper($this->post->$andOrName);
+            $andOr = strtoupper((string)$this->post->$andOrName);
             if($andOr != 'AND' and $andOr != 'OR') $andOr = 'AND';
 
             /* Set operator. */
-            $value    = $this->post->$valueName;
+            $value    = (string)$this->post->$valueName;
             $operator = $this->post->$operatorName;
             if(!isset($this->lang->search->operators[$operator])) $operator = '=';
 
@@ -89,12 +121,12 @@ class searchModel extends model
             }
             elseif($operator == 'belong')
             {
-                if($this->post->$fieldName == 'module')
+                if($field == 'module')
                 {
                     $allModules = $this->loadModel('tree')->getAllChildId($value);
                     if($allModules) $condition = helper::dbIN($allModules);
                 }
-                elseif($this->post->$fieldName == 'dept')
+                elseif($field == 'dept')
                 {
                     $allDepts = $this->loadModel('dept')->getAllChildId($value);
                     $condition = helper::dbIN($allDepts);
@@ -112,12 +144,12 @@ class searchModel extends model
             /* Set filed name. */
             if($operator == '=' and preg_match('/^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$/', $value))
             {
-                $condition  = '`' . $this->post->$fieldName . "` >= '$value' AND `" . $this->post->$fieldName . "` <= '$value 23:59:59'";
+                $condition  = '`' . $field . '` >= ' . $this->dbh->quote($value) . ' AND `' . $field . '` <= ' . $this->dbh->quote($value . ' 23:59:59');
                 $where     .= " $andOr ($condition)";
             }
             elseif($condition)
             {
-                $where .= " $andOr " . '`' . $this->post->$fieldName . '` ' . $condition;
+                $where .= " $andOr " . '`' . $field . '` ' . $condition;
             }
         }
 
@@ -125,8 +157,8 @@ class searchModel extends model
         $where  = $this->replaceDynamic($where);
 
         /* Save to session. */
-        $querySessionName = $this->post->module . 'Query';
-        $formSessionName  = $this->post->module . 'Form';
+        $querySessionName = $module . 'Query';
+        $formSessionName  = $module . 'Form';
         $this->session->set($querySessionName, $where);
         $this->session->set($formSessionName,  $_POST);
         if($scoreNum > 2 && !dao::isError()) $this->loadModel('score')->create('search', 'saveQueryAdvanced');
@@ -233,14 +265,15 @@ class searchModel extends model
     {
         $query = $this->dao->findByID($queryID)->from(TABLE_USERQUERY)->fetch();
         if(!$query) return false;
+        if(empty($this->app->user->admin) and $query->account != $this->app->user->account and empty($query->common)) return false;
 
         /* Decode html encode. */
         $query->form = htmlspecialchars_decode($query->form, ENT_QUOTES);
         $query->sql  = htmlspecialchars_decode($query->sql, ENT_QUOTES);
 
         $hasDynamic  = strpos($query->form, '$') !== false;
-        $query->form = unserialize($query->form);
-        if($hasDynamic)
+        $query->form = unserialize($query->form, array('allowed_classes' => false));
+        if($hasDynamic and is_array($query->form) and !empty($query->form['module']) and $this->isValidIdentifier($query->form['module']))
         {
             $_POST = $query->form;
             $this->buildQuery();
@@ -372,9 +405,15 @@ class searchModel extends model
             $pairs = 'id,name';
             $table = TABLE_TASK;
         }
+        else
+        {
+            return array();
+        }
+        if(empty($conditions['field1']) or !$this->isValidIdentifier($conditions['field1'])) return array();
+
         $query    = '`' . $conditions['field1'] . '`';
-        $operator = $conditions['operator1'];
-        $value    = $conditions['value1'];
+        $operator = isset($conditions['operator1']) ? $conditions['operator1'] : '=';
+        $value    = (isset($conditions['value1']) and is_scalar($conditions['value1'])) ? (string)$conditions['value1'] : '';
         
         if(!isset($this->lang->search->operators[$operator])) $operator = '=';
         if($operator == "include")
@@ -383,7 +422,7 @@ class searchModel extends model
         }
         elseif($operator == "notinclude")
         {
-            $where .= ' NOT LIKE ' . $this->dbh->quote("%$value%"); 
+            $query .= ' NOT LIKE ' . $this->dbh->quote("%$value%"); 
         }
         else
         {

@@ -415,6 +415,8 @@ class gitModel extends model
      */
     public function diff($path, $revision)
     {
+        if(!preg_match('/^[0-9a-fA-F]{4,40}$/', (string)$revision)) return false;
+
         $repo = $this->getRepoByURL($path);
         if(!$repo) return false;
 
@@ -422,10 +424,9 @@ class gitModel extends model
         if(empty($this->client)) return false;
         putenv('LC_CTYPE=en_US.UTF-8');
 
-        chdir($repo->path);
-        exec("{$this->client} config core.quotepath false");
         $subPath = substr($path, strlen($repo->path));
-        if($subPath[0] == '/' or $subPath[0] == '\\') $subPath = substr($subPath, 1);
+        if($subPath !== '' and ($subPath[0] == '/' or $subPath[0] == '\\')) $subPath = substr($subPath, 1);
+        if($subPath === '' or strpos($subPath, "\0") !== false or $subPath[0] === '-' or preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $subPath)) return false;
 
         $encodings = explode(',', $this->config->git->encodings);
         foreach($encodings as $encoding)
@@ -435,11 +436,18 @@ class gitModel extends model
             $subPath = helper::convertEncoding($subPath, 'utf-8', $encoding);
             if($subPath) break;
         }
+        if($subPath === '' or strpos($subPath, "\0") !== false or $subPath[0] === '-') return false;
 
-        exec("$this->client rev-list -n 2 $revision -- $subPath", $lists);
-        if(count($lists) == 2) list($nowRevision, $preRevision) = $lists;
-        $cmd = "$this->client diff $preRevision $nowRevision -- $subPath 2>&1";
-        $diff = `$cmd`;
+        chdir($repo->path);
+        exec(escapeshellcmd($this->client) . ' config core.quotepath false');
+
+        $lists = array();
+        exec(escapeshellcmd($this->client) . ' rev-list -n 2 ' . escapeshellarg($revision) . ' -- ' . escapeshellarg($subPath), $lists);
+        if(count($lists) != 2) return '';
+        list($nowRevision, $preRevision) = $lists;
+        if(!preg_match('/^[0-9a-fA-F]{4,40}$/', (string)$nowRevision) or !preg_match('/^[0-9a-fA-F]{4,40}$/', (string)$preRevision)) return '';
+        $cmd  = escapeshellcmd($this->client) . ' diff ' . escapeshellarg($preRevision) . ' ' . escapeshellarg($nowRevision) . ' -- ' . escapeshellarg($subPath) . ' 2>&1';
+        $diff = shell_exec($cmd);
 
         $encoding = isset($repo->encoding) ? $repo->encoding : 'utf-8';
         if($encoding and $encoding != 'utf-8') $diff = helper::convertEncoding($diff, $encoding);
@@ -457,6 +465,8 @@ class gitModel extends model
      */
     public function cat($path, $revision)
     {
+        if(!preg_match('/^[0-9a-fA-F]{4,40}$/', (string)$revision)) return false;
+
         $repo = $this->getRepoByURL($path);
         if(!$repo) return false;
 
@@ -466,7 +476,8 @@ class gitModel extends model
         putenv('LC_CTYPE=en_US.UTF-8');
 
         $subPath = substr($path, strlen($repo->path));
-        if($subPath[0] == '/' or $subPath[0] == '\\') $subPath = substr($subPath, 1);
+        if($subPath !== '' and ($subPath[0] == '/' or $subPath[0] == '\\')) $subPath = substr($subPath, 1);
+        if($subPath === '' or strpos($subPath, "\0") !== false or $subPath[0] === '-' or preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $subPath)) return false;
 
         $encodings = explode(',', $this->config->git->encodings);
         foreach($encodings as $encoding)
@@ -476,11 +487,12 @@ class gitModel extends model
             $subPath = helper::convertEncoding($subPath, 'utf-8', $encoding);
             if($subPath) break;
         }
+        if($subPath === '' or strpos($subPath, "\0") !== false or $subPath[0] === '-') return false;
 
         chdir($repo->path);
-        exec("{$this->client} config core.quotepath false");
-        $cmd  = "$this->client show $revision:$subPath 2>&1";
-        $code = `$cmd`;
+        exec(escapeshellcmd($this->client) . ' config core.quotepath false');
+        $cmd  = escapeshellcmd($this->client) . ' show ' . escapeshellarg($revision . ':' . $subPath) . ' 2>&1';
+        $code = shell_exec($cmd);
 
         $encoding = isset($repo->encoding) ? $repo->encoding : 'utf-8';
         if($encoding and $encoding != 'utf-8') $code = helper::convertEncoding($code, $encoding);

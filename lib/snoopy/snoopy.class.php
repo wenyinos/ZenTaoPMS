@@ -993,32 +993,53 @@ class Snoopy
 		if(!empty($this->user) || !empty($this->pass))	
 			$headers[] = "Authorization: BASIC ".base64_encode($this->user.":".$this->pass);
 			
-		for($curr_header = 0; $curr_header < count($headers); $curr_header++) {
-			$safer_header = strtr( $headers[$curr_header], "\"", " " );
-			$cmdline_params .= " -H \"".$safer_header."\"";
-		}
-		
-		if(!empty($body))
-			$cmdline_params .= " -d \"$body\"";
-		
-		if($this->read_timeout > 0)
-			$cmdline_params .= " -m ".$this->read_timeout;
-		
-		$headerfile = tempnam($temp_dir, "sno");
-
-		exec($this->curl_path." -k -D \"$headerfile\"".$cmdline_params." \"".escapeshellcmd($URI)."\"",$results,$return);
-		
-		if($return)
+		if(!function_exists('curl_init'))
 		{
-			$this->error = "Error: cURL could not retrieve the document, error $return.";
+			$this->error = "Error: PHP curl extension is required for HTTPS requests.";
 			return false;
 		}
-			
-			
-		$results = implode("\r\n",$results);
-		
-		$result_headers = file("$headerfile");
-						
+
+		$cleanHeaders = array();
+		foreach($headers as $h)
+		{
+			$cleanHeaders[] = str_replace(array("\r", "\n"), '', $h);
+		}
+
+		$ch = curl_init($URI);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_HEADER, true);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+		if(!empty($cleanHeaders))
+			curl_setopt($ch, CURLOPT_HTTPHEADER, $cleanHeaders);
+		if(!empty($http_method))
+			curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $http_method);
+		if(!empty($body))
+			curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+		if($this->read_timeout > 0)
+		{
+			$timeout = (int)$this->read_timeout;
+			curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+			curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(10, $timeout));
+		}
+
+		$raw = curl_exec($ch);
+		if($raw === false)
+		{
+			$this->error = "Error: cURL could not retrieve the document, error " . curl_errno($ch) . ": " . curl_error($ch);
+			$ch = null;
+			return false;
+		}
+
+		$headerSize     = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+		$ch             = null;
+		$headerRaw      = substr($raw, 0, $headerSize);
+		$results        = substr($raw, $headerSize);
+		$result_headers = preg_split("/\r\n|\n|\r/", $headerRaw);
+		$result_headers = array_values(array_filter($result_headers, function($line){ return $line !== ''; }));
+
 		$this->_redirectaddr = false;
 		unset($this->headers);
 						
@@ -1072,8 +1093,6 @@ class Snoopy
 		else
 			$this->results = $results;
 
-		unlink("$headerfile");
-		
 		return true;
 	}
 

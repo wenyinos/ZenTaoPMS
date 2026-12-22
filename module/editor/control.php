@@ -11,6 +11,68 @@
  */
 class editor extends control
 {
+    public function __construct($moduleName = '', $methodName = '')
+    {
+        parent::__construct($moduleName, $methodName);
+        if(empty($this->config->enableEditor))
+        {
+            http_response_code(403);
+            die('Editor is disabled');
+        }
+    }
+
+    /**
+     * Validate that a path resolves strictly under module/<name>/ext/.
+     *
+     * @param  string $filePath
+     * @param  bool   $mustExist
+     * @access private
+     * @return string|false
+     */
+    private function validateExtPath($filePath, $mustExist = false)
+    {
+        $filePath = (string)$filePath;
+        if($filePath === '' or strpos($filePath, "\0") !== false) return false;
+        $normalized = str_replace('\\', '/', $filePath);
+        if(preg_match('#(^|/)\.\.(/|$)#', $normalized)) return false;
+
+        $moduleRoot = realpath($this->app->getModuleRoot());
+        if($moduleRoot === false) return false;
+        $moduleRoot = rtrim(str_replace('\\', '/', $moduleRoot), '/');
+
+        if($mustExist)
+        {
+            $resolved = realpath($filePath);
+            if($resolved === false) return false;
+            $resolved = str_replace('\\', '/', $resolved);
+        }
+        else
+        {
+            $real = realpath($filePath);
+            if($real !== false)
+            {
+                $resolved = str_replace('\\', '/', $real);
+            }
+            else
+            {
+                $probe = $filePath;
+                $tail  = array();
+                while(($ancestor = realpath($probe)) === false)
+                {
+                    $parent = dirname($probe);
+                    if($parent === $probe) return false;
+                    array_unshift($tail, basename($probe));
+                    $probe = $parent;
+                }
+                $resolved = rtrim(str_replace('\\', '/', $ancestor), '/');
+                if($tail) $resolved .= '/' . implode('/', $tail);
+            }
+        }
+
+        $prefix = '#^' . preg_quote($moduleRoot, '#') . '/[a-zA-Z0-9_]+/ext(/|$)#';
+        return preg_match($prefix, $resolved) ? $resolved : false;
+    }
+
     /**
      * Show module files and edit them. 
      * 
@@ -58,7 +120,9 @@ class editor extends control
         if($filePath)
         {
             $filePath = helper::safe64Decode($filePath);
-            if(strpos(strtolower($filePath), strtolower($this->app->getBasePath())) !== 0) die($this->lang->editor->editFileError);
+            $validPath = $this->validateExtPath($filePath, false);
+            if(!$validPath) die($this->lang->editor->editFileError);
+            $filePath = $validPath;
             if($action == 'extendOther' and file_exists($filePath))
             {
                 $this->view->showContent = htmlspecialchars(file_get_contents($filePath));
@@ -143,8 +207,13 @@ class editor extends control
         if($filePath and $_POST)
         {
             $filePath = helper::safe64Decode($filePath);
-            if(strpos(strtolower($filePath), strtolower($this->app->getBasePath())) !== 0) die($this->lang->editor->editFileError);
+            $validPath = $this->validateExtPath($filePath, false);
+            if(!$validPath) die($this->lang->editor->editFileError);
+            $filePath = $validPath;
             if($action != 'edit' and $action != 'newPage') $filePath = $this->editor->getSavePath($filePath, $action);
+            $validSavePath = $this->validateExtPath($filePath, false);
+            if(!$validSavePath) die($this->lang->editor->editFileError);
+            $filePath = $validSavePath;
             if($action != 'edit' and $action != 'newPage' and file_exists($filePath) and !$this->post->override) die(js::error($this->lang->editor->repeatFile));
             $this->editor->save($filePath);
             echo js::reload('parent.parent.extendWin');
@@ -162,12 +231,24 @@ class editor extends control
      */
     public function delete($filePath = '', $confirm = 'no')
     {
+        $statusFile = $this->loadModel('upgrade')->checkSafeFile();
+        if($statusFile)
+        {
+            die(js::alert(sprintf($this->lang->editor->noticeOkFile, $statusFile)));
+        }
+        if($this->server->request_method !== 'POST')
+        {
+            http_response_code(403);
+            die(js::alert($this->lang->editor->notDelete));
+        }
         if($confirm == 'no')
         {
             die(js::confirm($this->lang->editor->deleteConfirm, inlink('delete', "filePath=$filePath&confirm=yes")));
         }
         $filePath = helper::safe64Decode($filePath);
-        if(file_exists($filePath) and unlink($filePath)) die(js::reload('parent'));
+        $validPath = $this->validateExtPath($filePath, true);
+        if(!$validPath or !is_file($validPath)) die(js::alert($this->lang->editor->notDelete));
+        if(unlink($validPath)) die(js::reload('parent'));
         die(js::alert($this->lang->editor->notDelete));
 
     }

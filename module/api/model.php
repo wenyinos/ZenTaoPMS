@@ -96,7 +96,6 @@ class apiModel extends model
     {
         $sql  = trim($sql);
         if(strpos($sql, ';') !== false) $sql = substr($sql, 0, strpos($sql, ';'));
-        a($sql);
         if(empty($sql)) return '';
 
         if(stripos($sql, 'select ') !== 0)

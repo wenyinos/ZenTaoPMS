@@ -138,35 +138,33 @@ class file extends control
         }
 
         $file = $this->file->getById($fileID);
+        if(!$file or !$this->file->checkFilePriv($file, 'read'))
+        {
+            http_response_code(403);
+            die(js::alert($this->lang->error->accessDenied ? $this->lang->error->accessDenied : 'Access Denied') . js::locate('back'));
+        }
 
-        /* Judge the mode, down or open. */
-        $mode  = 'down';
-        $fileTypes = 'txt|jpg|jpeg|gif|png|bmp|xml|html';
-        if(stripos($fileTypes, $file->extension) !== false && $mouse == 'left') $mode = 'open';
+        /* Judge the mode, down or open. Never inline xml/html. */
+        $ext         = strtolower((string)$file->extension);
+        $inlineTypes = array('txt', 'jpg', 'jpeg', 'gif', 'png', 'bmp');
+        $mode        = ($mouse == 'left' and in_array($ext, $inlineTypes, true)) ? 'open' : 'down';
 
         if(file_exists($file->realPath))
         {
-            /* If the mode is open, locate directly. */
+            /* If the mode is open, display safe preview. */
             if($mode == 'open')
             {
-                if(stripos('txt|jpg|jpeg|gif|png|bmp', $file->extension) !== false)
-                {
-                    $this->view->file     = $file;
-                    $this->view->charset  = $this->get->charset ? $this->get->charset : $this->config->charset;
-                    $this->view->fileType = ($file->extension == 'txt') ? 'txt' : 'image';
-                    $this->display();
-                }
-                else
-                {
-                    $this->locate($file->webPath);
-                }
+                $this->view->file     = $file;
+                $this->view->charset  = $this->get->charset ? $this->get->charset : $this->config->charset;
+                $this->view->fileType = ($ext == 'txt') ? 'txt' : 'image';
+                $this->display();
             }
             else
             {
                 /* Down the file. */
-                $fileName = $file->title . '.' . $file->extension;
+                $fileName = $file->title . '.' . $ext;
                 $fileData = file_get_contents($file->realPath);
-                $this->sendDownHeader($fileName, $file->extension, $fileData);
+                $this->sendDownHeader($fileName, $ext, $fileData);
             }
         }
         else
@@ -288,7 +286,10 @@ class file extends control
         $mimes = $this->config->file->mimes;
         $contentType = isset($mimes[$fileType]) ? $mimes[$fileType] : $mimes['default'];
 
+        /* Strip CRLF and quotes to prevent header injection. */
+        $fileName = str_replace(array("\r", "\n", '"'), '', (string)$fileName);
         header("Content-type: $contentType");
+        header("X-Content-Type-Options: nosniff");
         header("Content-Disposition: attachment; filename=\"$fileName\"");
         header("Pragma: no-cache");
         header("Expires: 0");
@@ -312,6 +313,11 @@ class file extends control
         else
         {
             $file = $this->file->getById($fileID);
+            if(!$file or !$this->file->checkFilePriv($file, 'write'))
+            {
+                http_response_code(403);
+                die(js::alert('Access Denied') . js::locate('back'));
+            }
             $this->dao->delete()->from(TABLE_FILE)->where('id')->eq($fileID)->exec();
             $this->loadModel('action')->create($file->objectType, $file->objectID, 'deletedFile', '', $extra=$file->title);
             @unlink($file->realPath);
@@ -343,10 +349,15 @@ class file extends control
      */
     public function edit($fileID)
     {
+        $file = $this->file->getByID($fileID);
+        if(!$file or !$this->file->checkFilePriv($file, 'write'))
+        {
+            http_response_code(403);
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
         if($_POST)
         {
             $this->app->loadLang('action');
-            $file = $this->file->getByID($fileID);
             $data = fixer::input('post')->get();
             $this->dao->update(TABLE_FILE)->set('title')->eq($data->fileName)->where('id')->eq($fileID)->exec();
 
@@ -358,7 +369,7 @@ class file extends control
             die(js::reload('parent.parent'));
         }
 
-        $this->view->file = $this->file->getById($fileID);
+        $this->view->file = $file;
         $this->display();
     }
 
@@ -491,18 +502,39 @@ class file extends control
     public function read($fileID)
     {
         $file = $this->file->getById($fileID);
-        if(empty($file) or !file_exists($file->realPath)) return false;
+        if(empty($file) or !file_exists($file->realPath))
+        {
+            http_response_code(404);
+            return false;
+        }
+        if(!$this->file->checkFilePriv($file, 'read'))
+        {
+            http_response_code(403);
+            return false;
+        }
 
         $obLevel = ob_get_level();
         for($i = 0; $i < $obLevel; $i++) ob_end_clean();
 
-        $mime = in_array($file->extension, $this->config->file->imageExtensions) ? "image/{$file->extension}" : $this->config->file->mimes['default'];
-        header("Content-type: $mime");
+        $ext           = strtolower((string)$file->extension);
+        $safeImageExts = array('jpg', 'jpeg', 'gif', 'png', 'bmp', 'webp', 'ico');
+        header('X-Content-Type-Options: nosniff');
+        if(in_array($ext, $safeImageExts, true))
+        {
+            $mime = ($ext === 'jpg') ? 'image/jpeg' : (($ext === 'ico') ? 'image/x-icon' : "image/{$ext}");
+            header("Content-type: $mime");
+        }
+        else
+        {
+            $safeName = str_replace(array('"', "\r", "\n"), '', (string)$file->title . '.' . $ext);
+            header('Content-type: application/octet-stream');
+            header("Content-Disposition: attachment; filename=\"$safeName\"");
+        }
 
-        $handle = fopen($file->realPath, "r");
+        $handle = fopen($file->realPath, "rb");
         if($handle)
         {
-            while(!feof($handle)) echo fgets($handle);
+            while(!feof($handle)) echo fread($handle, 8192);
             fclose($handle);
         }
     }

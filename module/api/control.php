@@ -27,6 +27,22 @@ class api extends control
     }
 
     /**
+     * Block legacy api methods unless explicitly enabled in config.
+     *
+     * @access private
+     * @return void
+     */
+    private function checkLegacyApiEnabled()
+    {
+        if(empty($this->config->enableLegacyApi))
+        {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            die(json_encode(array('status' => 'fail', 'message' => 'Legacy API is disabled')));
+        }
+    }
+
+    /**
      * Execute a module's model's method, return the result.
      * 
      * @param  string    $moduleName 
@@ -37,6 +53,7 @@ class api extends control
      */
     public function getModel($moduleName, $methodName, $params = '')
     {
+        $this->checkLegacyApiEnabled();
         $params    = explode(',', $params);
         $newParams = array_shift($params);
         foreach($params as $param)
@@ -66,6 +83,7 @@ class api extends control
      */
     public function debug($filePath, $action)
     {
+        $this->checkLegacyApiEnabled();
         $filePath = helper::safe64Decode($filePath);
         if($action == 'extendModel')
         {
@@ -105,6 +123,7 @@ class api extends control
      */
     public function sql($keyField = '')
     {
+        $this->checkLegacyApiEnabled();
         $sql = isset($_POST['sql']) ? $this->post->sql : '';
         $this->view->results = $this->api->sql($sql, $keyField);
         die($this->display());

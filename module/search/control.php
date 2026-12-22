@@ -54,7 +54,12 @@ class search extends control
     public function buildQuery()
     {
         $this->search->buildQuery();
-        die(js::locate($this->post->actionURL, 'parent'));
+        $actionURL = trim((string)$this->post->actionURL);
+        if($actionURL === '' or !preg_match('#^(/|\?)#', $actionURL) or strpos($actionURL, '//') === 0 or strpos($actionURL, '://') !== false or preg_match('/[\r\n]/', $actionURL))
+        {
+            $actionURL = $this->createLink('index');
+        }
+        die(js::locate($actionURL, 'parent'));
     }
 
     /**
@@ -71,7 +76,8 @@ class search extends control
             if(!$queryID) die(js::error(dao::getError()));
 
             $onMenuBarFunc = '';
-            if($this->post->onMenuBar) $onMenuBarFunc = "if(typeof parent.parent.setQueryBar === 'function') parent.parent.setQueryBar($queryID, '{$this->post->title}')";
+            $safeTitle = json_encode((string)$this->post->title, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+            if($this->post->onMenuBar) $onMenuBarFunc = "if(typeof parent.parent.setQueryBar === 'function') parent.parent.setQueryBar($queryID, $safeTitle)";
             die(js::closeModal('parent.parent', '', "function(){parent.parent.loadQueries($queryID);$onMenuBarFunc}"));
         }
         $this->view->module    = $module;
