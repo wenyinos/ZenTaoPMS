@@ -772,7 +772,13 @@ class block extends control
         if(isset($hasViewPriv['task']))
         {
             $this->app->loadLang('task');
-            $tasks = $this->dao->select('*')->from(TABLE_TASK)->where('assignedTo')->eq($this->app->user->account)->andWhere('deleted')->eq('0')->orderBy('id_desc')->fetchAll();
+            $tasks = $this->dao->select('*')->from(TABLE_TASK)
+                ->where('assignedTo')->eq($this->app->user->account)
+                ->andWhere('deleted')->eq('0')
+                ->andWhere('status')->notin('done,closed,cancel')
+                ->orderBy('id_desc')
+                ->limit(50)
+                ->fetchAll();
 
             if(empty($tasks)) unset($hasViewPriv['task']);
             $this->view->tasks = $tasks;
@@ -1279,17 +1285,17 @@ class block extends control
                     {
                         $build->unclosed++;
 
-                        if($bug->status != 'resoloved')
+                        if($bug->status != 'resolved')
                         {
                             $build->unresolved++;
 
-                            if($bug->status != 'confirmed') $build->unconfirmed++;
+                            if(!$bug->confirmed) $build->unconfirmed++;
                         }
                     }
 
                     if($bug->resolvedDate >= $yesterday && $bug->resolvedDate < $today) $build->yesterdayResolved++;
                     if($bug->closedDate   >= $yesterday && $bug->closedDate   < $today) $build->yesterdayClosed++;
-                    if(isset($confirmedBugs[$bugID])) $yesterdayConfirmed++;
+                    if(isset($confirmedBugs[$bugID])) $build->yesterdayConfirmed++;
 
                     $build->total++;
                 }

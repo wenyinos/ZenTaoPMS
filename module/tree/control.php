@@ -223,7 +223,7 @@ class tree extends control
         }
 
         $module = $this->tree->getById($moduleID);
-        if($module->owner == null and $module->root != 0 and $module->type != 'task' and $type != 'doc')
+        if($module and $module->owner == null and $module->root != 0 and $module->type != 'task' and $type != 'doc' and $type != 'docTemplate')
         {
             $module->owner = $this->loadModel('product')->getById($module->root)->QD;
         }

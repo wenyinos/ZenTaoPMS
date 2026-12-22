@@ -1763,7 +1763,6 @@ class commonModel extends model
         }
 
         $response = curl_exec($curl);
-        curl_close($curl);
 
         $logFile = $app->getLogRoot() . 'saas.'. date('Ymd') . '.log.php';
         if(!file_exists($logFile)) file_put_contents($logFile, '<?php die(); ?' . '>');

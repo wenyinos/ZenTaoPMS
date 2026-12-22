@@ -103,6 +103,7 @@ class entryModel extends model
      */
     public function update($entryID)
     {
+        $entryID  = (int)$entryID;
         $oldEntry = $this->getById($entryID);
 
         $entry = fixer::input('post')

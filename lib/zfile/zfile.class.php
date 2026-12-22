@@ -103,12 +103,15 @@ class zfile
      */
     public function readDir($dir, $exceptions = array())
     {
-        static $files = array();
+        $files = array();
 
         if(!is_dir($dir)) return $files;
 
-        $dir    = realpath($dir) . '/';
+        $real = realpath($dir);
+        if($real === false) return $files;
+        $dir     = $real . '/';
         $entries = scandir($dir);
+        if(!is_array($entries)) return $files;
 
         foreach($entries as $entry)
         {
@@ -118,12 +121,12 @@ class zfile
             $fullEntry = $dir . $entry;
             if(is_file($fullEntry))
             {
-                $files[] = $dir . $entry;
+                $files[] = $fullEntry;
             }
             else
             {
-                $nextDir = $dir . $entry;
-                $this->readDir($nextDir);
+                $subFiles = $this->readDir($fullEntry, $exceptions);
+                if(!empty($subFiles)) $files = array_merge($files, $subFiles);
             }
         }
         return $files;

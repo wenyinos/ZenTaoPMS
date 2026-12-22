@@ -206,7 +206,7 @@ class baseValidater
     public static function checkIP($var, $range = 'all')
     {
         if($range == 'all') return filter_var($var, FILTER_VALIDATE_IP);
-        if($range == 'public static') return filter_var($var, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE);
+        if($range == 'public') return filter_var($var, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE);
         if($range == 'private')
         {
             if($var == '127.0.0.1' or filter_var($var, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) return true;

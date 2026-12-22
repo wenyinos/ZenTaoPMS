@@ -17,7 +17,7 @@ if(!isset($config->framework->autoLang))        $config->framework->autoLang    
 /* Upload settings. */
 if(!isset($config->allowedTags))   $config->allowedTags   = '<p><span><h1><h2><h3><h4><h5><em><u><strong><br><ol><ul><li><img><a><b><font><hr><pre><div><table><td><th><tr><tbody>';
 if(!isset($config->accountRule))   $config->accountRule   = '|^[a-zA-Z0-9_]{1}[a-zA-Z0-9_\.]{1,}[a-zA-Z0-9_]{1}$|';
-if(!isset($config->checkVersion))  $config->checkVersion  = true;              // Auto check for new version or not.
+if(!isset($config->checkVersion))  $config->checkVersion  = false;             // Auto check for new version or not.
 
 /* Set the wide window size and timeout(ms) and duplicate interval time(s). */
 if(!isset($config->wideSize))      $config->wideSize      = 1400;

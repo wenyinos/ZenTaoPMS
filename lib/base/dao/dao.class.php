@@ -673,7 +673,7 @@ class baseDAO
     {
         /* 如果有错误，返回一个空的PDOStatement对象，确保后续方法能够执行。*/
         /* If any error, return an empty statement object to make sure the remain method to execute. */
-        if(!empty(dao::$errors)) return new PDOStatement();   
+        if(!empty(dao::$errors)) return new emptyPDOStatement();   
 
         if($sql)
         {
@@ -744,7 +744,7 @@ class baseDAO
      */
     public function exec($sql = '')
     {
-        if(!empty(dao::$errors)) return new PDOStatement();   // If any error, return an empty statement object to make sure the remain method to execute.
+        if(!empty(dao::$errors)) return false;   // If any error, return false instead of empty statement.
 
         if($sql)
         {
@@ -951,7 +951,7 @@ class baseDAO
     public function getRow($data)
     {
         if(!is_object($data)) return $data;
-        return json_decode(json_encode($data));
+        return clone $data;
     }
 
     //-------------------- 魔术方法(Magic methods) --------------------//
@@ -2108,4 +2108,17 @@ class baseSQL
         if($this->magicQuote) $value = stripslashes($value);
         return $this->dbh->quote((string)$value);
     }
+}
+
+/**
+ * Lightweight empty statement returned by baseDAO::query() when validation errors exist.
+ */
+class emptyPDOStatement
+{
+    public function fetch($mode = null) { return false; }
+    public function fetchAll($mode = null, $arg = null) { return array(); }
+    public function fetchColumn($col = 0) { return false; }
+    public function fetchObject($class = 'stdClass', $args = array()) { return false; }
+    public function rowCount() { return 0; }
+    public function closeCursor() { return true; }
 }

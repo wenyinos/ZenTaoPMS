@@ -5,36 +5,34 @@
 
 <iframe frameborder='0' name='hiddenwin' id='hiddenwin' scrolling='no' class='debugwin hidden'></iframe>
 
+<?php if($onlybody == 'yes'):?></main><?php endif;?>
 <?php if($onlybody != 'yes'):?>
 </main><?php /* end '#main' in 'header.html.php'. */ ?>
 <footer id='footer'>
   <div class="container">
     <?php commonModel::printBreadMenu($this->moduleName, isset($position) ? $position : ''); ?>
     <div id='poweredBy'>
-      <?php
-      $phpVersion = PHP_VERSION;
-      $phpBranch  = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
-      $phpLink    = "https://www.php.net/releases/{$phpBranch}/en.php";
-      ?>
-      <a href='https://github.com/wenyinos/ZenTaoPMS' target='_blank'><i class='icon-zentao'></i> <?php echo $lang->zentaoPMS . $config->version;?> · WenYinOS</a>
+      <a href='https://github.com/wenyinos/ZenTaoPMS' target='_blank' rel='noopener noreferrer'><i class='icon-zentao'></i> <?php echo $lang->zentaoPMS . $config->version;?> · WenYinOS</a>
       <span class='text-muted'>(<?php echo $lang->unofficial;?>)</span> &nbsp;
-      <a href='<?php echo $phpLink;?>' target='_blank'>PHP <?php echo $phpVersion;?></a> &nbsp;
       <?php commonModel::printNotifyLink();?>
     </div>
   </div>
 </footer>
 <div id="noticeBox"><?php echo $this->loadModel('score')->getNotice(); ?></div>
 <?php
-/* Security notice: remind to remove install.php and upgrade.php if not deleted. */
+/* Security notice: remind admin to remove install.php and upgrade.php (hide physical path). */
 $wwwRoot  = $this->app->getWwwRoot();
 $fileList = array();
-if(file_exists($wwwRoot . 'install.php')) $fileList[] = 'install.php';
-if(file_exists($wwwRoot . 'upgrade.php')) $fileList[] = 'upgrade.php';
+if(!empty($this->app->user->admin))
+{
+    if(file_exists($wwwRoot . 'install.php')) $fileList[] = 'install.php';
+    if(file_exists($wwwRoot . 'upgrade.php')) $fileList[] = 'upgrade.php';
+}
 if(!empty($fileList)):?>
 <div id='securityNotice' class='alert alert-warning with-icon' style='position:fixed;left:50%;bottom:20px;margin-left:-260px;width:520px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.15);'>
   <i class='icon-info-sign'></i>
   <div class='content'>
-    <strong>安全提示：</strong>为保障站点安全，建议删除 <code><?php echo $wwwRoot;?></code> 目录下的 <code><?php echo implode('</code>、<code>', $fileList);?></code> 文件。测试环境可暂不删除。
+    <strong>安全提示：</strong>为保障站点安全，建议删除 Web 根目录下的 <code><?php echo implode('</code>、<code>', $fileList);?></code> 文件。测试环境可暂不删除。
     <div class='text-right' style='margin-top:8px;'>
       <button type='button' class='btn btn-sm btn-primary' onclick="$('#securityNotice').remove()">知道了</button>
     </div>
@@ -54,8 +52,8 @@ $(function()
     var windowBlur = false;
     if(window.Notification)
     {
-        window.onblur  = function(){windowBlur = true;}
-        window.onfocus = function(){windowBlur = false;}
+        window.addEventListener('blur',  function(){windowBlur = true;});
+        window.addEventListener('focus', function(){windowBlur = false;});
     }
     setInterval(function()
     {

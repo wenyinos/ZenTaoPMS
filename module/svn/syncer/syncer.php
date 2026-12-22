@@ -9,7 +9,7 @@
  * @version     $Id$
  * @link        http://www.zentao.net
  */
-error_reporting(E_ALL ^ E_STRICT ^ E_WARNING);
+error_reporting(E_ALL & ~E_WARNING);
 
 include './config.php';
 include './api.class.php';

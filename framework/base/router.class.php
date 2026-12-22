@@ -636,7 +636,7 @@ class baseRouter
      */
     public function setDebug()
     {
-        if(!empty($this->config->debug)) error_reporting(E_ALL & ~ E_STRICT);
+        if(!empty($this->config->debug)) error_reporting(E_ALL);
     }
 
     /**
@@ -1561,9 +1561,9 @@ class baseRouter
      */
     static public function removePHPTAG($fileName)
     {
-        $code = trim(file_get_contents($fileName));
-        if(strpos($code, '<?php') === 0)     $code = ltrim($code, '<?php');
-        if(strrpos($code, '?>')   !== false) $code = rtrim($code, '?>');
+        $code = trim((string)file_get_contents($fileName));
+        $code = preg_replace('/^<\?php\b/i', '', $code);
+        $code = preg_replace('/\?>\s*$/', '', $code);
         return trim($code);
     }
 
@@ -2183,7 +2183,8 @@ class baseRouter
             $dbh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             if(isset($params->strictMode) and $params->strictMode == false) $dbh->exec("SET @@sql_mode= ''");
             if(isset($params->emulatePrepare)) $dbh->setAttribute(PDO::ATTR_EMULATE_PREPARES, $params->emulatePrepare);
-            if(isset($params->bufferQuery))    $dbh->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $params->bufferQuery);
+            $bufferedAttr = defined('Pdo\\Mysql::ATTR_USE_BUFFERED_QUERY') ? constant('Pdo\\Mysql::ATTR_USE_BUFFERED_QUERY') : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
+            if(isset($params->bufferQuery))    $dbh->setAttribute($bufferedAttr, $params->bufferQuery);
 
             return $dbh;
         }
@@ -2531,6 +2532,7 @@ class config
  * 
  * @package framework
  */
+#[AllowDynamicProperties]
 class language 
 {
     /**
