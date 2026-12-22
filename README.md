@@ -1,8 +1,8 @@
-# WenYinOS ZenTaoPMS 9.11.0
+# WenYinOS ZenTaoPMS 9.11.1
 
 English | [简体中文](README.zh-CN.md)
 
-> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.11.0` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization (see below).
+> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.11.1` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization (see below).
 >
 > **Maintenance status (2026-10-27)**: 9.10.x has been merged into `main` and is now the maintained line; `9.9.x` is end-of-life and no longer receives fixes. Historical versions remain available as tags/releases.
 
@@ -22,6 +22,10 @@ Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **
 - QA management: bugs, test cases, test tasks
 - Document and knowledge management
 - User, organization, and daily collaboration support
+
+## What's New (9.11.0 → 9.11.1)
+
+> Patch release: fixes MySQL `1064` syntax error in `mcp-startTask` caused by unquoted reserved keyword `` `left` `` in `module/mcp/control.php`. No database schema changes; MCP client stays at `0.7.0`. Full details: [doc/release-notes/9.11.1.md](doc/release-notes/9.11.1.md).
 
 ## What's New (9.10.7 → 9.11.0)
 

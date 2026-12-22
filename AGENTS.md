@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-**Project**: WenYinOS ZenTaoPMS 9.11.0 — an **unofficial community build** (<https://github.com/wenyinos/ZenTaoPMS>) combining the ZenTao **9.8.3** core (business logic frozen) with the **10.1** interface, 22.6 feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization. The `9.11.0` version number matches no upstream release by design.
+**Project**: WenYinOS ZenTaoPMS 9.11.1 — an **unofficial community build** (<https://github.com/wenyinos/ZenTaoPMS>) combining the ZenTao **9.8.3** core (business logic frozen) with the **10.1** interface, 22.6 feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization. The `9.11.1` version number matches no upstream release by design.
 
 ## Project Structure & Module Organization
 This repository is a classic ZenTao PHP monolith.

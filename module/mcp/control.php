@@ -311,7 +311,7 @@ class mcp extends control
         $mcp    = $this->actor();
         $taskID = $this->requireTaskID($mcp);
 
-        $task = $this->getRow(TABLE_TASK, $taskID, 'id,left,estimate,status,deleted,parent');
+        $task = $this->getRow(TABLE_TASK, $taskID, 'id,`left`,estimate,status,deleted,parent');
         if(!$task or $task->deleted) $this->deny('TASK_NOT_FOUND', 404);
         $this->loadModel('task');
         if(!taskModel::isClickable($task, 'start')) $this->deny('INVALID_STATE: task cannot be started from status ' . $task->status, 409);
