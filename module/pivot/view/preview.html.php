@@ -35,14 +35,14 @@
       <tbody>
         <?php foreach($groups as $groupName => $groupPivots):?>
         <?php if(!empty($groupName)):?>
-        <tr class='active'><td colspan='5' class='text-left'><strong><?php echo $groupName;?></strong></td></tr>
+        <tr class='active'><td colspan='5' class='text-left'><strong><?php echo htmlspecialchars((string)$groupName, ENT_QUOTES, 'UTF-8', false);?></strong></td></tr>
         <?php endif;?>
         <?php foreach($groupPivots as $pivot):?>
         <tr>
-          <td><?php echo $pivot->id;?></td>
-          <td class='text-left'><?php echo html::a(inlink('show', "pivotID={$pivot->id}"), $pivot->name);?></td>
-          <td class='text-left'><?php echo $pivot->desc;?></td>
-          <td><?php echo $pivot->group;?></td>
+          <td><?php echo (int)$pivot->id;?></td>
+          <td class='text-left'><?php echo html::a(inlink('show', "pivotID={$pivot->id}"), htmlspecialchars((string)$pivot->name, ENT_QUOTES, 'UTF-8', false));?></td>
+          <td class='text-left'><?php echo htmlspecialchars((string)$pivot->desc, ENT_QUOTES, 'UTF-8', false);?></td>
+          <td><?php echo htmlspecialchars((string)$pivot->group, ENT_QUOTES, 'UTF-8', false);?></td>
           <td><?php echo $pivot->builtin ? $lang->yes : $lang->no;?></td>
         </tr>
         <?php endforeach;?>

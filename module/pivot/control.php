@@ -79,6 +79,7 @@ class pivot extends control
         if(!is_array($fields)) $fields = array();
 
         list($sql, $filterFormat) = $this->pivot->getFilterFormat($pivot->sql, $filters);
+        $sql                      = $this->pivot->applyAclToSql($sql, isset($pivot->code) ? $pivot->code : '');
         list($data, $configs)     = $this->pivot->genSheet($fields, $settings, $sql, $filterFormat, $langs, 'mysql');
 
         $this->view->title      = $pivot->name;

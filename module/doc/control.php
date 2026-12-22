@@ -414,6 +414,17 @@ class doc extends control
             $hyperdown    = $this->app->loadClass('hyperdown');
             $doc->content = $hyperdown->makeHtml($doc->content);
             $doc->digest  = $hyperdown->makeHtml($doc->digest);
+            if(!empty($this->config->framework->purifier))
+            {
+                $this->app->loadClass('purifier', true);
+                $purifierConfig = HTMLPurifier_Config::createDefault();
+                $purifierConfig->set('Cache.DefinitionImpl', null);
+                $def = $purifierConfig->getHTMLDefinition(true);
+                $def->addAttribute('a', 'target', 'Enum#_blank,_self,_target,_top');
+                $purifier     = new HTMLPurifier($purifierConfig);
+                $doc->content = $purifier->purify($doc->content);
+                $doc->digest  = $purifier->purify($doc->digest);
+            }
         }
 
         /* Check priv when lib is product or project. */

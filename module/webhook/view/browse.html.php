@@ -30,8 +30,12 @@
         <tr>
           <td class='text-center'><?php echo $id;?></td>
           <td class='text-center'><?php echo zget($lang->webhook->typeList, $webhook->type);?></td>
-          <td class='text' title='<?php echo $webhook->name;?>'><?php echo $webhook->name;?></td>
-          <td class='text' title='<?php echo $webhook->url;?>'><?php echo $webhook->url;?></td>
+          <?php
+          $safeName = htmlspecialchars((string)$webhook->name, ENT_QUOTES, 'UTF-8', false);
+          $safeUrl  = htmlspecialchars($this->webhook->maskUrl($webhook->url), ENT_QUOTES, 'UTF-8', false);
+          ?>
+          <td class='text' title='<?php echo $safeName;?>'><?php echo $safeName;?></td>
+          <td class='text' title='<?php echo $safeUrl;?>'><?php echo $safeUrl;?></td>
           <td class='c-actions'>
             <?php
             common::printIcon('webhook', 'log', "webhookID=$id", '', 'list', 'file-text');
@@ -48,7 +52,7 @@
       </tbody>
     </table>
     <?php if($webhooks):?>
-    <div class='table-footer'><?php $pager->show('rignt', 'pagerjs');?></div>
+    <div class='table-footer'><?php $pager->show('right', 'pagerjs');?></div>
     <?php endif;?>
   </form>
 </div>

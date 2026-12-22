@@ -2708,12 +2708,16 @@ class storyModel extends model
                 }
                 elseif($field == 'title')
                 {
-                    $data->title = $value;
+                    $data->title = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
                     if($value === '') $errors['title'] = $this->lang->story->error->importTitleEmpty;
                 }
-                elseif($field == 'spec' or $field == 'verify' or $field == 'keywords')
+                elseif($field == 'keywords')
                 {
-                    $data->$field = $value;
+                    $data->$field = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
+                }
+                elseif($field == 'spec' or $field == 'verify')
+                {
+                    $data->$field = strip_tags($value, $this->config->allowedTags);
                 }
                 elseif($field == 'assignedTo')
                 {

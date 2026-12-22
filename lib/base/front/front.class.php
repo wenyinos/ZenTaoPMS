@@ -1068,9 +1068,10 @@ EOT;
         $jsLang->save       = $jsConfig->save;
         $jsLang->timeout    = isset($lang->timeout) ? $lang->timeout : '';
 
+        $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         $js  = self::start(false);
-        $js .= 'var config=' . json_encode($jsConfig) . ";\n";
-        $js .= 'var lang=' . json_encode($jsLang) . ";\n";
+        $js .= 'var config=' . json_encode($jsConfig, $jsonFlags) . ";\n";
+        $js .= 'var lang=' . json_encode($jsLang, $jsonFlags) . ";\n";
         $js .= self::end();
         echo $js;
     }
@@ -1131,7 +1132,7 @@ EOT;
                 }
             }
 
-            $value = json_encode($value);
+            $value = json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
             $js .= "{$prefix}{$key} = {$value};";
         }
         elseif(is_bool($value))
@@ -1141,8 +1142,8 @@ EOT;
         }
         else
         {
-            $value = addslashes($value);
-            $js .= "{$prefix}{$key} = '{$value};'";
+            $value = json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+            $js .= "{$prefix}{$key} = {$value};";
         }
         $js .= self::end($newline = false);
         echo $js;

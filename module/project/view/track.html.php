@@ -27,8 +27,8 @@ $renderCell = function($items, $objectType) use ($lang, $langMap, $linkMap)
     {
         $title   = $objectType == 'task' ? $item->name : $item->title;
         $link    = $this->createLink($linkMap[$objectType], 'view', $objectType . 'ID=' . $item->id, '', true);
-        $lines[] = html::a($link, '#' . $item->id . ' ' . helper::substr($title, 16), '', "class='iframe' title='" . htmlspecialchars((string)$title) . "'")
-                 . ' <span class="text-muted small">' . zget($langObj->statusList, $item->status, $item->status) . '</span>';
+        $lines[] = html::a($link, '#' . (int)$item->id . ' ' . htmlspecialchars(helper::substr((string)$title, 16), ENT_QUOTES, 'UTF-8', false), '', "class='iframe' title='" . htmlspecialchars((string)$title, ENT_QUOTES, 'UTF-8', false) . "'")
+                 . ' <span class="text-muted small">' . htmlspecialchars((string)zget($langObj->statusList, $item->status, $item->status), ENT_QUOTES, 'UTF-8', false) . '</span>';
     }
     if(count($items) > 3) $lines[] = '<span class="text-muted">+' . (count($items) - 3) . '</span>';
     return join('<br />', $lines);
@@ -74,8 +74,8 @@ $vars = "projectID={$project->id}&orderBy=%s&type=$type&param=$param&recTotal={$
         <tr>
           <td><?php echo $storyID;?></td>
           <td class='text-left'>
-            <?php echo html::a($this->createLink('story', 'view', "storyID=$storyID", '', true), $story->title, '', "class='iframe' title='" . htmlspecialchars((string)$story->title) . "'");?>
-            <?php if(!empty($story->sourceNote)):?><br /><span class='text-muted small'><?php echo helper::substr($story->sourceNote, 30);?></span><?php endif;?>
+            <?php echo html::a($this->createLink('story', 'view', "storyID=$storyID", '', true), htmlspecialchars((string)$story->title, ENT_QUOTES, 'UTF-8', false), '', "class='iframe' title='" . htmlspecialchars((string)$story->title, ENT_QUOTES, 'UTF-8', false) . "'");?>
+            <?php if(!empty($story->sourceNote)):?><br /><span class='text-muted small'><?php echo htmlspecialchars(helper::substr((string)$story->sourceNote, 30), ENT_QUOTES, 'UTF-8', false);?></span><?php endif;?>
           </td>
           <td><span class='label-pri label-pri-<?php echo $story->pri;?>'><?php echo zget($lang->story->priList, $story->pri);?></span></td>
           <td><?php echo zget($lang->story->statusList, $story->status, $story->status);?></td>

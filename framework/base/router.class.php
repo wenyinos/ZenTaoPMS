@@ -2359,40 +2359,56 @@ class baseRouter
 
         if(empty($this->requestID)) $this->requestID = 'req-' . md5(uniqid('', true));
 
-        /* 路径脱敏。 */
-        $basePath = $this->getBasePath();
-        if($basePath)
-        {
-            $message = str_replace($basePath, '', (string)$message);
-            $file    = str_replace($basePath, '', (string)$file);
-            $trace   = str_replace($basePath, '', (string)$trace);
-        }
-
-        /* 消息净化：框架 triggerError() 会先 htmlspecialchars 再拼 <p>，落库前还原为纯文本。 */
-        $dbMessage = strip_tags(htmlspecialchars_decode((string)$message));
-        if(!mb_check_encoding($dbMessage, 'UTF-8')) $dbMessage = helper::convertEncoding($dbMessage, 'GBK', 'UTF-8');
-
-        /* 堆栈裁剪：致命错误的消息自带 Stack trace:，切出来并只保留前 20 帧。 */
-        if($trace === '' and strpos($dbMessage, 'Stack trace:') !== false)
-        {
-            $parts     = explode('Stack trace:', $dbMessage, 2);
-            $dbMessage = rtrim($parts[0]);
-            $trace     = preg_replace('/\s+thrown\s*$/', '', trim($parts[1]));
-        }
-        if($trace === '') $trace = (new Exception())->getTraceAsString();
-        $trace     = implode("\n", array_slice(explode("\n", (string)$trace), 0, 20));
-        $dbMessage = mb_substr($dbMessage, 0, 8000);
-        $trace     = mb_substr($trace, 0, 8000);
-
-        $md5       = md5(implode("\n", array($file, (string)$line, (string)$level, $dbMessage)));
-        $recordKey = $this->requestID . '|' . $md5;
-        if(isset($this->savedErrorLogRecords[$recordKey])) return;                // 同请求同错只写一次
-
-        $account = isset($_SESSION['user']->account) ? $_SESSION['user']->account : '';
-
         $this->savingErrorLog = true;
         try
         {
+            /* 路径脱敏。 */
+            $basePath = $this->getBasePath();
+            if($basePath)
+            {
+                $message = str_replace($basePath, '', (string)$message);
+                $file    = str_replace($basePath, '', (string)$file);
+                $trace   = str_replace($basePath, '', (string)$trace);
+            }
+
+            /* 消息净化：框架 triggerError() 会先 htmlspecialchars 再拼 <p>，落库前还原为纯文本并脱敏敏感参数。 */
+            $dbMessage = strip_tags(htmlspecialchars_decode((string)$message));
+            if(!mb_check_encoding($dbMessage, 'UTF-8')) $dbMessage = helper::convertEncoding($dbMessage, 'GBK', 'UTF-8');
+
+            /* 堆栈裁剪：致命错误的消息自带 Stack trace:，切出来并只保留前 20 帧；不使用带实参的 Exception trace。 */
+            if($trace === '' and strpos($dbMessage, 'Stack trace:') !== false)
+            {
+                $parts     = explode('Stack trace:', $dbMessage, 2);
+                $dbMessage = rtrim($parts[0]);
+                $trace     = preg_replace('/\s+thrown\s*$/', '', trim($parts[1]));
+            }
+            if($trace === '')
+            {
+                $btFrames = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 20);
+                $lines    = array();
+                foreach($btFrames as $idx => $frame)
+                {
+                    $fFile = isset($frame['file']) ? str_replace($basePath, '', (string)$frame['file']) : '[internal]';
+                    $fLine = isset($frame['line']) ? (int)$frame['line'] : 0;
+                    $fCall = (isset($frame['class']) ? $frame['class'] . $frame['type'] : '') . (isset($frame['function']) ? $frame['function'] : '');
+                    $lines[] = "#{$idx} {$fFile}({$fLine}): {$fCall}()";
+                }
+                $trace = implode("\n", $lines);
+            }
+            $redactPattern = '/\b(token|password|passwd|pwd|secret|key|wy_auth|zentaosid|csrfToken|ticket)=([^&\s"\']+)/i';
+            $dbMessage = preg_replace($redactPattern, '$1=***', $dbMessage);
+            $safeUrl   = preg_replace($redactPattern, '$1=***', (string)$this->getURI());
+
+            $trace     = implode("\n", array_slice(explode("\n", (string)$trace), 0, 20));
+            $dbMessage = mb_substr($dbMessage, 0, 8000);
+            $trace     = mb_substr($trace, 0, 8000);
+
+            $md5       = md5(implode("\n", array($file, (string)$line, (string)$level, $dbMessage)));
+            $recordKey = $this->requestID . '|' . $md5;
+            if(isset($this->savedErrorLogRecords[$recordKey])) return;                // 同请求同错只写一次
+
+            $account = isset($_SESSION['user']->account) ? $_SESSION['user']->account : '';
+
             if(!isset($this->savedErrorLogBodies[$md5]))
             {
                 $sql  = 'INSERT INTO ' . TABLE_ERRORLOG . ' (`md5`,`file`,`line`,`level`,`message`,`trace`) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE `md5` = `md5`';
@@ -2403,7 +2419,7 @@ class baseRouter
 
             $sql  = 'INSERT IGNORE INTO ' . TABLE_ERRORLOGREQ . ' (`requestID`,`md5`,`module`,`method`,`account`,`url`,`createdDate`) VALUES (?,?,?,?,?,?,?)';
             $stmt = $this->dbh->prepare($sql);
-            $stmt->execute(array($this->requestID, $md5, (string)$this->moduleName, (string)$this->methodName, $account, mb_substr((string)$this->getURI(), 0, 255), helper::now()));
+            $stmt->execute(array($this->requestID, $md5, (string)$this->moduleName, (string)$this->methodName, $account, mb_substr($safeUrl, 0, 255), helper::now()));
             $this->savedErrorLogRecords[$recordKey] = true;
         }
         catch(Throwable $e)

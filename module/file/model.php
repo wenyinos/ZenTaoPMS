@@ -728,7 +728,18 @@ class fileModel extends model
         }
 
         unset($rows[0]);
-        return array('columns' => $columns, 'rows' => $this->trimImportRows($rows), 'header' => $header);
+        $cleanRows = $this->trimImportRows($rows);
+        foreach($cleanRows as $rIdx => $r)
+        {
+            foreach($r as $cIdx => $cell)
+            {
+                if(is_string($cell) and strlen($cell) >= 2 and $cell[0] === "'" and strpos("=+-@\t\r", $cell[1]) !== false)
+                {
+                    $cleanRows[$rIdx][$cIdx] = substr($cell, 1);
+                }
+            }
+        }
+        return array('columns' => $columns, 'rows' => $cleanRows, 'header' => $header);
     }
 
     /**

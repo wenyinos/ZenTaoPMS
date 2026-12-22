@@ -14,12 +14,12 @@
 <div id='mainMenu' class='clearfix'>
   <div class='btn-toolbar pull-left'>
     <?php echo html::a(inlink('preview'), '<i class="icon icon-back"></i> ' . $lang->goback, '', "class='btn btn-link'");?>
-    <span class='btn btn-link btn-active-text'><span class='text'><?php echo $pivot->name;?></span></span>
+    <span class='btn btn-link btn-active-text'><span class='text'><?php echo htmlspecialchars((string)$pivot->name, ENT_QUOTES, 'UTF-8', false);?></span></span>
   </div>
 </div>
 
 <div id='mainContent'>
-  <div class='cell'><span class='text-muted'><?php echo $pivot->desc;?></span></div>
+  <div class='cell'><span class='text-muted'><?php echo htmlspecialchars((string)$pivot->desc, ENT_QUOTES, 'UTF-8', false);?></span></div>
   <div class='main-table pivot-table'>
     <?php echo $this->pivot->buildPivotTable($data, $configs);?>
   </div>

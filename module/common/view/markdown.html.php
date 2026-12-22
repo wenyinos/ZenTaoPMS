@@ -51,7 +51,31 @@ $(function()
                 element: $('#' + markdownEditorID)[0],
                 status:  false,
                 spellChecker: false,
-                forceSync: true
+                forceSync: true,
+                renderingConfig: { singleLineBreaks: false, codeSyntaxHighlighting: false },
+                previewRender: function(plainText)
+                {
+                    var html = SimpleMDE.prototype.markdown(plainText);
+                    var doc  = document.createElement('div');
+                    doc.innerHTML = html;
+                    var blocked = doc.querySelectorAll('script,iframe,object,embed,style,form,link,meta');
+                    for(var i = 0; i < blocked.length; i++) blocked[i].parentNode.removeChild(blocked[i]);
+                    var all = doc.querySelectorAll('*');
+                    for(var j = 0; j < all.length; j++)
+                    {
+                        var attrs = all[j].attributes;
+                        for(var k = attrs.length - 1; k >= 0; k--)
+                        {
+                            var name = attrs[k].name.toLowerCase();
+                            var val  = String(attrs[k].value || '').replace(/[\x00-\x20]+/g, '');
+                            if(name.indexOf('on') === 0 || ((name === 'href' || name === 'src') && /^(javascript|vbscript|data):/i.test(val)))
+                            {
+                                all[j].removeAttribute(attrs[k].name);
+                            }
+                        }
+                    }
+                    return doc.innerHTML;
+                }
             };
             var markdown = new SimpleMDE(options);
             if(!window.markdownEditor) window.markdownEditor = {};

@@ -361,20 +361,30 @@ class gitModel extends model
         $tasks   = array();
         $bugs    = array();
 
-        // bug|story|task(case insensitive) + some space + #|:|：(Chinese) + id lists(maybe join with space or ,)
+        // bug|story|task(case insensitive) + word boundary + explicit separator (#|:|：) + id lists
         // $comment = "bug # 1,2,3,4 Bug:1 2 3 4 5 story:9999,1234566 story:456,1234566";
-        $commonReg = "(?:\s){0,}(?:#|:|：){0,}([0-9, ]{1,})";
-        $taskReg  = '/task' .  $commonReg . '/i';
-        $storyReg = '/story' . $commonReg . '/i';
-        $bugReg   = '/bug'   . $commonReg . '/i';
+        $commonReg = '(?:\s*#\s*|\s*[:：]\s*|\s+#\s*)([0-9][0-9,\s]*)';
+        $taskReg   = '/\btask'  . $commonReg . '/iu';
+        $storyReg  = '/\bstory' . $commonReg . '/iu';
+        $bugReg    = '/\bbug'   . $commonReg . '/iu';
 
         if(preg_match_all($storyReg, $comment, $result)) $stories = join(' ', $result[1]);
         if(preg_match_all($taskReg, $comment, $result))  $tasks   = join(' ', $result[1]);
         if(preg_match_all($bugReg, $comment, $result))   $bugs    = join(' ', $result[1]);
 
-        if($stories) $stories = array_unique(explode(' ', str_replace(',', ' ', $stories)));
-        if($tasks)   $tasks   = array_unique(explode(' ', str_replace(',', ' ', $tasks)));
-        if($bugs)    $bugs    = array_unique(explode(' ', str_replace(',', ' ', $bugs)));
+        $normalize = function($raw)
+        {
+            if(!$raw) return array();
+            $ids = array();
+            foreach(preg_split('/[\s,]+/', trim($raw)) as $part)
+            {
+                if($part !== '' and ctype_digit($part) and (int)$part > 0) $ids[] = (string)(int)$part;
+            }
+            return array_values(array_unique($ids));
+        };
+        $stories = $normalize($stories);
+        $tasks   = $normalize($tasks);
+        $bugs    = $normalize($bugs);
 
         if(!$stories and !$tasks and !$bugs) return array();
         return array('stories' => $stories, 'tasks' => $tasks, 'bugs' => $bugs);

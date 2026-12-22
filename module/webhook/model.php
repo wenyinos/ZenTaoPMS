@@ -76,9 +76,13 @@ class webhookModel extends model
             }
 
             $action = $actions[$log->action];
-            $object = $this->dao->select('*')->from($this->config->objectTables[$action->objectType])->where('id')->eq($action->objectID)->fetch();
-            $field  = $this->config->action->objectNameFields[$action->objectType];
-            $text   = $this->app->user->realname . $this->lang->action->label->{$action->action} . $this->lang->action->objectTypes[$action->objectType] . "[#{$action->objectID}::{$object->$field}]";
+            $object = isset($this->config->objectTables[$action->objectType]) ? $this->dao->select('*')->from($this->config->objectTables[$action->objectType])->where('id')->eq($action->objectID)->fetch() : false;
+            $field  = isset($this->config->action->objectNameFields[$action->objectType]) ? $this->config->action->objectNameFields[$action->objectType] : '';
+            $actorName  = zget($users, $action->actor, $action->actor);
+            $objectName = ($object and $field and isset($object->$field)) ? $object->$field : '';
+            $label      = isset($this->lang->action->label->{$action->action}) ? $this->lang->action->label->{$action->action} : $action->action;
+            $typeLabel  = isset($this->lang->action->objectTypes[$action->objectType]) ? $this->lang->action->objectTypes[$action->objectType] : $action->objectType;
+            $text       = $actorName . $label . $typeLabel . "[#{$action->objectID}::{$objectName}]";
 
             $log->action    = $text;
             $log->actionURL = $this->getViewLink($action->objectType, $action->objectID);
@@ -94,7 +98,143 @@ class webhookModel extends model
      */
     public function getDataList()
     {
-        return $this->dao->select('*')->from(TABLE_NOTIFY)->where('status')->eq('wait')->andWhere('objectType')->eq('webhook')->orderBy('id')->fetchAll('id');
+        return $this->dao->select('*')->from(TABLE_NOTIFY)->where('status')->eq('wait')->andWhere('objectType')->eq('webhook')->orderBy('id')->limit(100)->fetchAll('id');
+    }
+
+    /**
+     * Validate webhook URL against SSRF (scheme, loopback, link-local/metadata, RFC1918 whitelist).
+     *
+     * @param  string $url
+     * @access public
+     * @return bool
+     */
+    public function isSafeUrl($url)
+    {
+        $url = trim((string)$url);
+        if($url === '' or preg_match('/[\r\n\0]/', $url)) return false;
+
+        $parts = @parse_url($url);
+        if(!is_array($parts) or empty($parts['scheme']) or empty($parts['host'])) return false;
+
+        $scheme = strtolower($parts['scheme']);
+        if($scheme !== 'http' and $scheme !== 'https') return false;
+
+        $host = strtolower(trim($parts['host'], '[]'));
+        if($host === '' or $host === 'localhost') return false;
+
+        $allowedPrivate = isset($this->config->webhook->allowedPrivateHosts) && is_array($this->config->webhook->allowedPrivateHosts)
+            ? $this->config->webhook->allowedPrivateHosts
+            : array();
+        $hostWhitelisted = in_array($host, array_map('strtolower', $allowedPrivate), true);
+
+        $ips = array();
+        if(filter_var($host, FILTER_VALIDATE_IP))
+        {
+            $ips[] = $host;
+        }
+        else
+        {
+            $v4 = @gethostbynamel($host);
+            if(is_array($v4)) $ips = array_merge($ips, $v4);
+            if(function_exists('dns_get_record'))
+            {
+                $v6 = @dns_get_record($host, DNS_AAAA);
+                if(is_array($v6))
+                {
+                    foreach($v6 as $rec)
+                    {
+                        if(!empty($rec['ipv6'])) $ips[] = $rec['ipv6'];
+                    }
+                }
+            }
+        }
+        if(empty($ips)) return false;
+
+        foreach($ips as $ip)
+        {
+            if($this->ipInCidrs($ip, array('127.0.0.0/8', '0.0.0.0/8', '169.254.0.0/16', '::1/128', '::/128', 'fe80::/10', 'fc00::/7')))
+            {
+                return false;
+            }
+            if($this->ipInCidrs($ip, array('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+            {
+                if(!$hostWhitelisted and !$this->ipInCidrs($ip, $allowedPrivate)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Check whether an IP matches any CIDR/IP entry.
+     *
+     * @param  string $ip
+     * @param  array  $cidrs
+     * @access private
+     * @return bool
+     */
+    private function ipInCidrs($ip, $cidrs)
+    {
+        $ipBin = @inet_pton($ip);
+        if($ipBin === false) return false;
+
+        foreach($cidrs as $cidr)
+        {
+            $cidr = trim((string)$cidr);
+            if($cidr === '') continue;
+            if(strpos($cidr, '/') === false)
+            {
+                if($cidr === $ip) return true;
+                continue;
+            }
+            list($subnet, $maskStr) = explode('/', $cidr, 2);
+            if(!ctype_digit(trim($maskStr))) continue;
+            $subBin = @inet_pton(trim($subnet));
+            if($subBin === false or strlen($subBin) !== strlen($ipBin)) continue;
+
+            $mask    = (int)$maskStr;
+            $maxBits = strlen($ipBin) * 8;
+            if($mask < 0 or $mask > $maxBits) continue;
+
+            $fullBytes = intdiv($mask, 8);
+            $remBits   = $mask % 8;
+            if($fullBytes > 0 and substr($ipBin, 0, $fullBytes) !== substr($subBin, 0, $fullBytes)) continue;
+            if($remBits > 0)
+            {
+                $byteMask = (0xFF << (8 - $remBits)) & 0xFF;
+                if((ord($ipBin[$fullBytes]) & $byteMask) !== (ord($subBin[$fullBytes]) & $byteMask)) continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Mask secret tokens/keys in webhook URLs for display in browse/log views.
+     *
+     * @param  string $url
+     * @access public
+     * @return string
+     */
+    public function maskUrl($url)
+    {
+        $url = (string)$url;
+        $url = preg_replace('/([?&](?:key|token|secret|access_token|sign|sig)=)[^&#]*/i', '$1***', $url);
+        $url = preg_replace('#(/hook/)([a-zA-Z0-9_-]{4})[a-zA-Z0-9_-]+([a-zA-Z0-9_-]{4})#', '$1$2***$3', $url);
+        return $url;
+    }
+
+    /**
+     * Validate webhook contentType against whitelist.
+     *
+     * @param  string $contentType
+     * @access private
+     * @return string
+     */
+    private function sanitizeContentType($contentType)
+    {
+        $allowed = array('application/json', 'application/x-www-form-urlencoded');
+        $clean   = strtolower(trim(str_replace(array("\r", "\n"), '', (string)$contentType)));
+        return in_array($clean, $allowed, true) ? $clean : 'application/json';
     }
 
     /**
@@ -113,7 +253,19 @@ class webhookModel extends model
             ->skipSpecial('url')
             ->remove('allParams, allActions')
             ->get();
-        $webhook->params  = $this->post->params ? implode(',', $this->post->params) . ',text' : 'text';
+        if(!$this->isSafeUrl($webhook->url))
+        {
+            dao::$errors['url'][] = 'Invalid or disallowed webhook URL';
+            return false;
+        }
+        $allowedTypes = isset($this->lang->webhook->typeList) ? array_keys($this->lang->webhook->typeList) : array('default');
+        if(!in_array($webhook->type, $allowedTypes, true))
+        {
+            dao::$errors['type'][] = 'Invalid webhook type';
+            return false;
+        }
+        $webhook->contentType = $this->sanitizeContentType($webhook->contentType);
+        $webhook->params      = $this->post->params ? implode(',', $this->post->params) . ',text' : 'text';
         
         $this->dao->insert(TABLE_WEBHOOK)->data($webhook)
             ->batchCheck($this->config->webhook->create->requiredFields, 'notempty')
@@ -141,7 +293,19 @@ class webhookModel extends model
             ->skipSpecial('url')
             ->remove('allParams, allActions')
             ->get();
-        $webhook->params  = $this->post->params ? implode(',', $this->post->params) . ',text' : 'text';
+        if(!$this->isSafeUrl($webhook->url))
+        {
+            dao::$errors['url'][] = 'Invalid or disallowed webhook URL';
+            return false;
+        }
+        $allowedTypes = isset($this->lang->webhook->typeList) ? array_keys($this->lang->webhook->typeList) : array('default');
+        if(!in_array($webhook->type, $allowedTypes, true))
+        {
+            dao::$errors['type'][] = 'Invalid webhook type';
+            return false;
+        }
+        $webhook->contentType = $this->sanitizeContentType($webhook->contentType);
+        $webhook->params      = $this->post->params ? implode(',', $this->post->params) . ',text' : 'text';
 
         $this->dao->update(TABLE_WEBHOOK)->data($webhook)
             ->batchCheck($this->config->webhook->edit->requiredFields, 'notempty')
@@ -216,10 +380,16 @@ class webhookModel extends model
         }
 
         $object   = $this->dao->select('*')->from($this->config->objectTables[$objectType])->where('id')->eq($objectID)->fetch();
+        if(!$action or !$object) return false;
+
+        static $users = null;
+        if($users === null) $users = $this->loadModel('user')->getPairs('noletter');
+        $actorName = zget($users, $action->actor, $action->actor);
+
         $field    = $this->config->action->objectNameFields[$objectType];
-        $host     = common::getSysURL();
+        $host     = !empty($webhook->domain) ? rtrim($webhook->domain, '/') : common::getSysURL();
         $viewLink = $this->getViewLink($objectType, $objectID);
-        $title    = $this->app->user->realname . $this->lang->action->label->$actionType . $this->lang->action->objectTypes[$objectType];
+        $title    = $actorName . $this->lang->action->label->$actionType . $this->lang->action->objectTypes[$objectType];
         $text     = $title . ' ' . "[#{$objectID}::{$object->$field}](" . $host . $viewLink . ")";
 
         $action->text = $text;
@@ -332,9 +502,12 @@ class webhookModel extends model
      */
     public function fetchHook($webhook, $sendData)
     {
-        if(!extension_loaded('curl')) die(helper::jsonEncode($this->lang->webhook->error->curl));
+        if(!extension_loaded('curl')) return isset($this->lang->webhook->error->curl) ? $this->lang->webhook->error->curl : 'cURL extension missing';
+        if(!$this->isSafeUrl($webhook->url)) return 'Invalid or disallowed webhook URL';
 
-        $header[] = "Content-Type: {$webhook->contentType};charset=utf-8";
+        $contentType = $this->sanitizeContentType($webhook->contentType);
+        $verifySSL   = !(isset($this->config->webhook->verifySSL) and $this->config->webhook->verifySSL === false);
+        $header      = array("Content-Type: {$contentType};charset=utf-8");
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $webhook->url);
@@ -342,12 +515,16 @@ class webhookModel extends model
         curl_setopt($ch, CURLOPT_HTTPHEADER, $header);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $sendData);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $verifySSL ? 2 : 0);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $verifySSL);
         $result   = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error    = curl_error($ch);
-        curl_close($ch);
+        $ch       = null;
 
         if($error)  return $error;
         if($result) return $result;

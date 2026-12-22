@@ -58,8 +58,62 @@ class pivotModel extends model
      */
     private function queryRecords($sql)
     {
+        $trimmed = ltrim((string)$sql);
+        if(!preg_match('/^SELECT\s+/i', $trimmed)) return array();
+        if(strpos($trimmed, ';') !== false) return array();
+        if(preg_match('/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|GRANT|REVOKE|INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE)\b/i', $trimmed)) return array();
+
         $stmt = $this->dbh->query($sql);
         return $stmt ? $stmt->fetchAll() : array();
+    }
+
+    /**
+     * Inject current user's visible product/project ACL filters into pivot SQL.
+     *
+     * @param  string $sql
+     * @param  string $code
+     * @access public
+     * @return string
+     */
+    public function applyAclToSql($sql, $code = '')
+    {
+        if(!empty($this->app->user->admin)) return $sql;
+
+        $products = array_map('intval', array_keys($this->loadModel('product')->getPairs()));
+        $projects = array_map('intval', array_keys($this->loadModel('project')->getPairs()));
+        $productCond = $products ? ('t1.product IN (' . implode(',', $products) . ')') : '1 = 0';
+        $projectCond = $projects ? ('t1.project IN (' . implode(',', $projects) . ')') : '1 = 0';
+
+        $code = strtolower((string)$code);
+        $extraWhere = '';
+        if(in_array($code, array('bugsassign', 'bugscreate', 'productsummary', 'communityhealth'), true))
+        {
+            $extraWhere = $productCond;
+        }
+        elseif(in_array($code, array('projectdeviation', 'workload'), true))
+        {
+            $extraWhere = $projectCond;
+        }
+        elseif($code === 'contributorrank')
+        {
+            $parts = array($projectCond);
+            foreach($products as $pid) $parts[] = "FIND_IN_SET('{$pid}', t1.product)";
+            $extraWhere = '(' . implode(' OR ', $parts) . ')';
+        }
+        else
+        {
+            return $sql;
+        }
+
+        if(preg_match('/\bGROUP\s+BY\b/i', $sql, $m, PREG_OFFSET_CAPTURE))
+        {
+            $pos = $m[0][1];
+            $before = substr($sql, 0, $pos);
+            $after  = substr($sql, $pos);
+            if(preg_match('/\bWHERE\b/i', $before)) return $before . " AND {$extraWhere} " . $after;
+            return $before . " WHERE {$extraWhere} " . $after;
+        }
+        return $sql;
     }
 
     /**
@@ -1992,8 +2046,8 @@ class pivotModel extends model
                 $rowspan = zget($col, 'rowspan', 1);
                 $isGroup = zget($col, 'isGroup', false);
 
-                if($isGroup) $thHtml = "<th data-flex='false' rowspan='$rowspan' colspan='$colspan' data-width='auto' class='text-center'>$thName</th>";
-                else         $thHtml = "<th data-flex='true' rowspan='$rowspan' colspan='$colspan' data-type='number' data-width=$width class='text-center'>$thName</th>";
+                if($isGroup) $thHtml = "<th data-flex='false' rowspan='$rowspan' colspan='$colspan' data-width='auto' class='text-center'>" . htmlspecialchars((string)$thName, ENT_QUOTES, 'UTF-8', false) . "</th>";
+                else         $thHtml = "<th data-flex='true' rowspan='$rowspan' colspan='$colspan' data-type='number' data-width=$width class='text-center'>" . htmlspecialchars((string)$thName, ENT_QUOTES, 'UTF-8', false) . "</th>";
 
                 $table .= $thHtml;
             }
@@ -2036,7 +2090,7 @@ class pivotModel extends model
 
                 if(isset($cols->name) && in_array($cols->name, $userFields)) $lineValue = isset($users[$lineValue]) ? $users[$lineValue] : $lineValue;
 
-                if(!$hidden) $table .= "<td rowspan='$rowspan'>$lineValue</td>";
+                if(!$hidden) $table .= "<td rowspan='$rowspan'>" . htmlspecialchars((string)$lineValue, ENT_QUOTES, 'UTF-8', false) . "</td>";
             }
             $table .= "</tr>";
         }
@@ -2049,7 +2103,7 @@ class pivotModel extends model
             {
                 if(in_array($field, $data->groups)) continue;
                 if(is_numeric($total)) $total = round($total, 2);
-                $table .= "<td>$total</td>";
+                $table .= "<td>" . htmlspecialchars((string)$total, ENT_QUOTES, 'UTF-8', false) . "</td>";
             }
             $table .= "</tr>";
         }

@@ -2623,12 +2623,12 @@ class taskModel extends model
                 }
                 elseif($field == 'name')
                 {
-                    $data->name = $value;
+                    $data->name = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
                     if($value === '') $errors['name'] = $this->lang->task->error->importNameEmpty;
                 }
                 elseif($field == 'desc')
                 {
-                    $data->desc = $value;
+                    $data->desc = strip_tags($value, $this->config->allowedTags);
                 }
                 elseif($field == 'assignedTo')
                 {

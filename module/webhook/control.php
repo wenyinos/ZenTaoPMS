@@ -145,36 +145,56 @@ class webhook extends control
      */
     public function asyncSend()
     {
-        $webhooks = $this->webhook->getList($orderBy = 'id_desc', $pager = null, $decode = false);
-        if(empty($webhooks)) 
+        $lockFile = $this->app->getTmpRoot() . 'webhook_async.lock';
+        $lockFp   = @fopen($lockFile, 'c');
+        if($lockFp and !@flock($lockFp, LOCK_EX | LOCK_NB))
         {
-            echo "NO WEBHOOK EXIST.\n";
+            @fclose($lockFp);
+            echo "LOCKED\n";
             return false;
         }
 
-        $dataList = $this->webhook->getDataList();
-        if(empty($dataList)) 
+        try
         {
+            $webhooks = $this->webhook->getList($orderBy = 'id_desc', $pager = null, $decode = false);
+            if(empty($webhooks)) 
+            {
+                echo "NO WEBHOOK EXIST.\n";
+                return false;
+            }
+
+            $dataList = $this->webhook->getDataList();
+            if(empty($dataList)) 
+            {
+                echo "OK\n";
+                return true;
+            }
+
+            $now = helper::now();
+            foreach($dataList as $data)
+            {
+                $webhook = zget($webhooks, $data->objectID, '');
+                if($webhook)
+                {
+                    $result = $this->webhook->fetchHook($webhook, $data->data);
+                    $this->webhook->saveLog($webhook, $data->action, $data->data, $result);
+                }
+                
+                $this->dao->update(TABLE_NOTIFY)->set('status')->eq('sended')->set('sendTime')->eq($now)->where('id')->eq($data->id)->exec();
+            }
+
+            $this->dao->delete()->from(TABLE_NOTIFY)->where('objectType')->eq('webhook')->andWhere('status')->eq('sended')->exec();
+
             echo "OK\n";
             return true;
         }
-
-        $now = helper::now();
-        foreach($dataList as $data)
+        finally
         {
-            $webhook = zget($webhooks, $data->objectID, '');
-            if($webhook)
+            if($lockFp)
             {
-                $result = $this->webhook->fetchHook($webhook, $data->data);
-                $this->webhook->saveLog($webhook, $data->action, $data->data, $result);
+                @flock($lockFp, LOCK_UN);
+                @fclose($lockFp);
             }
-            
-            $this->dao->update(TABLE_NOTIFY)->set('status')->eq('sended')->set('sendTime')->eq($now)->where('id')->eq($data->id)->exec();
         }
-
-        $this->dao->delete()->from(TABLE_NOTIFY)->where('status')->eq('sended')->exec();
-
-        echo "OK\n";
-        return true;
     }
 }

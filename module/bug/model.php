@@ -2748,12 +2748,16 @@ class bugModel extends model
                 }
                 elseif($field == 'title')
                 {
-                    $data->title = $value;
+                    $data->title = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
                     if($value === '') $errors['title'] = $this->lang->bug->error->importTitleEmpty;
                 }
-                elseif($field == 'keywords' or $field == 'steps' or $field == 'openedBuild')
+                elseif($field == 'keywords' or $field == 'openedBuild')
                 {
-                    $data->$field = $value;
+                    $data->$field = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
+                }
+                elseif($field == 'steps')
+                {
+                    $data->$field = strip_tags($value, $this->config->allowedTags);
                 }
                 elseif($field == 'assignedTo')
                 {

@@ -15,7 +15,7 @@
   <div class="main-header">
     <h2>
       <?php echo html::a(inlink('browse'), $lang->webhook->common);?>
-      <small class="text-muted"> <?php echo $webhook->name;?></small>
+      <small class="text-muted"> <?php echo htmlspecialchars((string)$webhook->name, ENT_QUOTES, 'UTF-8', false);?></small>
       <small class="text-muted"> <?php echo $lang->webhook->log;?></small>
     </h2>
     <div class='btn-toolbar pull-right'>
@@ -43,10 +43,16 @@
       <tr>
         <td class='text-center'><?php echo $id;?></td>
         <td><?php echo $log->date;?></td>
-        <td class='text' title='<?php echo $log->url;?>'><?php echo $log->url;?></td>
-        <td class='text' title='<?php echo $log->action;?>'><?php echo html::a($log->actionURL, $log->action);?></td>
-        <td class='text-center'><?php echo $log->contentType;?></td>
-        <td title='<?php echo $log->result;?>'><?php echo $log->result;?></td>
+        <?php
+        $safeLogUrl      = htmlspecialchars($this->webhook->maskUrl($log->url), ENT_QUOTES, 'UTF-8', false);
+        $safeLogAction   = htmlspecialchars((string)$log->action, ENT_QUOTES, 'UTF-8', false);
+        $safeContentType = htmlspecialchars((string)$log->contentType, ENT_QUOTES, 'UTF-8', false);
+        $safeResult      = htmlspecialchars((string)$log->result, ENT_QUOTES, 'UTF-8', false);
+        ?>
+        <td class='text' title='<?php echo $safeLogUrl;?>'><?php echo $safeLogUrl;?></td>
+        <td class='text' title='<?php echo $safeLogAction;?>'><?php echo html::a($log->actionURL, $safeLogAction);?></td>
+        <td class='text-center'><?php echo $safeContentType;?></td>
+        <td title='<?php echo $safeResult;?>'><?php echo $safeResult;?></td>
       </tr>
       <?php endforeach;?>
     </tbody>

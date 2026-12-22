@@ -281,14 +281,20 @@ class basePager
             if(strtolower($key) == 'pageid')     $this->params[$key] = $this->pageID;
         }
 
-        parse_str(strip_tags(urldecode($_SERVER['QUERY_STRING'])), $query);
+        $qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+        parse_str($qs, $query);
         if(!empty($query['m']) && !empty($query['f']) && $query['m'] == $this->moduleName && $query['f'] == $this->methodName)
         {
-            unset($query['m']);
-            unset($query['f']);
-            unset($query['t']);
+            unset($query['m'], $query['f'], $query['t']);
 
-            $this->params = array_merge($this->params, $query);
+            foreach($query as $key => $value)
+            {
+                if(!is_string($key) or !preg_match('/^[a-zA-Z0-9_]{1,40}$/', $key)) continue;
+                if(!is_scalar($value)) continue;
+                $strVal = (string)$value;
+                if(preg_match('/[<>\'"\r\n\\\\]/', $strVal)) continue;
+                $this->params[$key] = $strVal;
+            }
         }
     }
 
@@ -517,13 +523,22 @@ class basePager
             if(strtolower($key) == 'pageid')     $params[$key] = '_pageID_';
         }
         $vars = '';
-        foreach($params as $key => $value) $vars .= "$key=$value&";
+        foreach($params as $key => $value)
+        {
+            if(!is_scalar($value)) continue;
+            $valStr = (string)$value;
+            if(!in_array($valStr, array('_recTotal_', '_recPerPage_', '_pageID_'), true)) $valStr = rawurlencode($valStr);
+            $vars .= rawurlencode((string)$key) . '=' . $valStr . '&';
+        }
         $vars = rtrim($vars, '&');
+        $jsFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+        $jsVars       = json_encode($vars, $jsFlags);
+        $jsPageCookie = json_encode((string)$this->pageCookie, $jsFlags);
 
         $js  = <<<EOT
         <script language='Javascript'>
-        vars = '$vars';
-        pageCookie = '$this->pageCookie';
+        vars = $jsVars;
+        pageCookie = $jsPageCookie;
         function submitPage(mode, perPage)
         {
             pageTotal  = parseInt(document.getElementById('_pageTotal').value);

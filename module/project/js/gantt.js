@@ -40,9 +40,12 @@ $(function()
                 formatter: function(params)
                 {
                     var v = params.value;
-                    return '<b>' + v[4] + '</b><br/>' + names[v[0]] +
-                           '<br/>' + v[1] + ' ~ ' + v[2] +
-                           '<br/>进度 ' + v[3] + '%' + (v[5] ? '<br/>指派 ' + v[5] : '');
+                    var esc = (typeof echarts !== 'undefined' && echarts.format && echarts.format.encodeHTML)
+                        ? echarts.format.encodeHTML
+                        : function(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+                    return '<b>' + esc(v[4]) + '</b><br/>' + esc(names[v[0]]) +
+                           '<br/>' + esc(v[1]) + ' ~ ' + esc(v[2]) +
+                           '<br/>进度 ' + esc(v[3]) + '%' + (v[5] ? '<br/>指派 ' + esc(v[5]) : '');
                 }
             },
             grid: {left: 12, right: 24, top: 16, bottom: 28, containLabel: true},

@@ -118,7 +118,10 @@ class html extends baseHTML
             $optionPinyin = zget($convertedPinYin, $value, '');
             $key      = str_replace('item', '', $key);
             $selected = strpos($selectedItems, ",$key,") !== false ? " selected='selected'" : '';
-            $string  .= "<option value='$key'$selected title='{$value}' data-keys='{$optionPinyin}'>$value</option>\n";
+            $safeKey    = htmlspecialchars((string)$key, ENT_QUOTES, 'UTF-8', false);
+            $safeValue  = htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8', false);
+            $safePinyin = htmlspecialchars((string)$optionPinyin, ENT_QUOTES, 'UTF-8', false);
+            $string  .= "<option value='{$safeKey}'$selected title='{$safeValue}' data-keys='{$safePinyin}'>{$safeValue}</option>\n";
         }
 
         /* End. */

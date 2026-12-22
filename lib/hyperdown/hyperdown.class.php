@@ -318,7 +318,7 @@ class hyperdown
         $text = preg_replace_callback(
             "/!\[((?:[^\]]|\\\\\]|\\\\\[)*?)\]\(((?:[^\)]|\\\\\)|\\\\\()+?)\)/",
             function ($matches) use ($self) {
-                $escaped = $self->escapeBracket($matches[1]);
+                $escaped = htmlspecialchars($self->escapeBracket($matches[1]), ENT_QUOTES, 'UTF-8', false);
                 $url = $self->escapeBracket($matches[2]);
                 $url = $self->cleanUrl($url);
                 return $self->makeHolder(
@@ -331,10 +331,10 @@ class hyperdown
         $text = preg_replace_callback(
             "/!\[((?:[^\]]|\\\\\]|\\\\\[)*?)\]\[((?:[^\]]|\\\\\]|\\\\\[)+?)\]/",
             function ($matches) use ($self) {
-                $escaped = $self->escapeBracket($matches[1]);
+                $escaped = htmlspecialchars($self->escapeBracket($matches[1]), ENT_QUOTES, 'UTF-8', false);
 
                 $result = isset( $self->_definitions[$matches[2]] ) ?
-                    "<img src=\"{$self->_definitions[$matches[2]]}\" alt=\"{$escaped}\" title=\"{$escaped}\">"
+                    "<img src=\"" . $self->cleanUrl($self->_definitions[$matches[2]]) . "\" alt=\"{$escaped}\" title=\"{$escaped}\">"
                     : $escaped;
 
                 return $self->makeHolder($result);
@@ -363,7 +363,7 @@ class hyperdown
                     $self->escapeBracket($matches[1]),  '',  false
                 );
                 $result = isset( $self->_definitions[$matches[2]] ) ?
-                    "<a href=\"{$self->_definitions[$matches[2]]}\">{$escaped}</a>"
+                    "<a href=\"" . $self->cleanUrl($self->_definitions[$matches[2]]) . "\">{$escaped}</a>"
                     : $escaped;
 
                 return $self->makeHolder($result);
@@ -1148,14 +1148,19 @@ class hyperdown
      */
     public function cleanUrl($url)
     {
-        return $url;
-        if (preg_match("/^\s*((http|https|ftp|mailto):[x80-xff_a-z0-9-\.\/%#@\?\+=~\|\,&\(\)]+)/i", $url, $matches)) {
-            return $matches[1];
-        } else if (preg_match("/^\s*([x80-xff_a-z0-9-\.\/%#@\?\+=~\|\,&]+)/i", $url, $matches)) {
-            return $matches[1];
-        } else {
+        $decoded = html_entity_decode(trim((string)$url), ENT_QUOTES, 'UTF-8');
+        $compact = preg_replace('/[\x00-\x20\x7f]+/', '', $decoded);
+        if(preg_match('/^(javascript|vbscript|data|file):/i', $compact)) {
             return '#';
         }
+        if(preg_match("/^\s*((http|https|ftp|mailto):[\x80-\xff_a-z0-9\-\.\/%#@\?\+=~\|\,&\(\):]+)/i", $decoded, $matches)) {
+            return htmlspecialchars($matches[1], ENT_QUOTES, 'UTF-8', false);
+        } else if(preg_match("/^\s*([\/\.#][\x80-\xff_a-z0-9\-\.\/%#@\?\+=~\|\,&]*)/i", $decoded, $matches)) {
+            return htmlspecialchars($matches[1], ENT_QUOTES, 'UTF-8', false);
+        } else if(preg_match("/^\s*([\x80-\xff_a-z0-9\-\.\/%#@\?\+=~\|\,&]+)$/i", $decoded, $matches) && strpos($matches[1], ':') === false) {
+            return htmlspecialchars($matches[1], ENT_QUOTES, 'UTF-8', false);
+        }
+        return '#';
     }
 
     /**

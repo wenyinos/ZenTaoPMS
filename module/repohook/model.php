@@ -126,10 +126,16 @@ class repohookModel extends model
             ->setDefault('provider', 'github')
             ->setDefault('status', 'normal')
             ->setDefault('product', 0)
+            ->cleanInt('product')
+            ->skipSpecial('secret')
             ->add('editedBy', $this->app->user->account)
             ->add('editedDate', helper::now())
-            ->remove('uid')
+            ->remove('id, token, deleted, createdBy, createdDate, uid')
             ->get();
+
+        $allowedProviders = array('github', 'gitea', 'gitlab');
+        if(!in_array($hook->provider, $allowedProviders, true)) $hook->provider = 'github';
+        if(!in_array($hook->status, array('normal', 'closed'), true)) $hook->status = 'normal';
 
         $this->dao->update(TABLE_REPOHOOK)->data($hook)
             ->batchCheck($this->config->repohook->edit->requiredFields, 'notempty')
@@ -147,7 +153,7 @@ class repohookModel extends model
      */
     public function generateToken()
     {
-        return md5(uniqid((string)mt_rand(), true));
+        return bin2hex(random_bytes(16));
     }
 
     /**
@@ -193,30 +199,60 @@ class repohookModel extends model
     public function receive($get, $server, $rawBody)
     {
         $token = isset($get['token']) ? trim((string)$get['token']) : '';
-        if($token === '') return array('result' => 'fail', 'message' => 'missing token');
+        if($token === '') return array('result' => 'fail', 'message' => 'missing token', 'httpCode' => 401);
 
         $hook = $this->getByToken($token);
-        if(!$hook) return array('result' => 'fail', 'message' => 'unknown hook');
-        if($hook->status != 'normal') return array('result' => 'fail', 'message' => 'hook is closed');
+        if(!$hook) return array('result' => 'fail', 'message' => 'unknown hook', 'httpCode' => 401);
+        if($hook->status != 'normal') return array('result' => 'fail', 'message' => 'hook is closed', 'httpCode' => 403);
 
         $event = $this->detectEvent($hook->provider, $server);
 
         if(!$this->verifySignature($hook, $server, $rawBody))
         {
             $this->saveLog($hook->id, $event, '[redacted: invalid signature]', 'signature verification failed');
-            return array('result' => 'fail', 'message' => 'invalid signature');
+            return array('result' => 'fail', 'message' => 'invalid signature', 'httpCode' => 401);
+        }
+
+        /* Replay protection via delivery ID header (10-minute window). */
+        $deliveryID = $this->header($server, 'X-GitHub-Delivery');
+        if($deliveryID === '') $deliveryID = $this->header($server, 'X-Gitea-Delivery');
+        if($deliveryID === '') $deliveryID = $this->header($server, 'X-Gitlab-Event-UUID');
+        if($deliveryID !== '' and $this->isDuplicateDelivery((int)$hook->id, $deliveryID))
+        {
+            $this->saveLog($hook->id, $event, '[duplicate delivery]', 'ignored (duplicate delivery)');
+            return array('result' => 'fail', 'message' => 'duplicate delivery', 'httpCode' => 409);
         }
 
         /* 首版只处理 push；其他事件记录后忽略。 */
         if($event != 'push')
         {
             $this->saveLog($hook->id, $event, $rawBody, 'ignored (only push is handled)');
-            return array('result' => 'ok', 'message' => 'ignored');
+            return array('result' => 'ok', 'message' => 'ignored', 'httpCode' => 200);
         }
 
         $result = $this->handlePush($hook, $rawBody);
         $this->saveLog($hook->id, $event, $rawBody, $result);
-        return array('result' => 'ok', 'message' => $result);
+        return array('result' => 'ok', 'message' => $result, 'httpCode' => 200);
+    }
+
+    /**
+     * Check and record delivery ID in a 10-minute window to mitigate replays.
+     *
+     * @param  int    $hookID
+     * @param  string $deliveryID
+     * @access private
+     * @return bool
+     */
+    private function isDuplicateDelivery($hookID, $deliveryID)
+    {
+        $dir = rtrim($this->app->getTmpRoot(), '/\\') . '/cache/repohook_delivery';
+        if(!is_dir($dir)) @mkdir($dir, 0750, true);
+        if(!is_dir($dir) or !is_writable($dir)) return false;
+
+        $file = $dir . '/' . md5($hookID . ':' . $deliveryID) . '.lock';
+        if(is_file($file) and (time() - @filemtime($file)) < 600) return true;
+        @file_put_contents($file, (string)time(), LOCK_EX);
+        return false;
     }
 
     /**
@@ -243,7 +279,7 @@ class repohookModel extends model
             $event = strtolower(trim($event));
         }
 
-        $event = substr(preg_replace('/[^a-z0-9_:-]/', '', $event), 0, 50);
+        $event = substr(preg_replace('/[^a-z0-9_:-]/', '', $event), 0, 40);
         return $event !== '' ? $event : 'unknown';
     }
 
@@ -281,22 +317,9 @@ class repohookModel extends model
         }
 
         $signature = $this->header($server, 'X-Hub-Signature-256');
-        if($signature === '') $signature = $this->header($server, 'X-Hub-Signature');
-        if($signature === '') return false;
+        if($signature === '' or strpos($signature, 'sha256=') !== 0) return false;
 
-        if(strpos($signature, 'sha256=') === 0)
-        {
-            $expected = 'sha256=' . hash_hmac('sha256', $rawBody, $secret);
-        }
-        elseif(strpos($signature, 'sha1=') === 0)
-        {
-            $expected = 'sha1=' . hash_hmac('sha1', $rawBody, $secret);
-        }
-        else
-        {
-            return false;
-        }
-
+        $expected = 'sha256=' . hash_hmac('sha256', $rawBody, $secret);
         return hash_equals($expected, $signature);
     }
 
@@ -315,8 +338,11 @@ class repohookModel extends model
 
         $this->loadModel('git');
 
+        $commits = array_slice($payload['commits'], 0, 50);
+        $hookProduct = (int)$hook->product;
+
         $handled = 0;
-        foreach($payload['commits'] as $commit)
+        foreach($commits as $commit)
         {
             if(!is_array($commit)) continue;
 
@@ -326,9 +352,18 @@ class repohookModel extends model
             $objects = $this->git->parseComment($msg);
             if(!$objects) continue;
 
+            if($hookProduct > 0)
+            {
+                $objects = $this->filterObjectsByProduct($objects, $hookProduct);
+                if(empty($objects['stories']) and empty($objects['tasks']) and empty($objects['bugs'])) continue;
+            }
+
+            $rawAuthor = isset($commit['author']['name']) ? (string)$commit['author']['name'] : '';
+            $ts        = !empty($commit['timestamp']) ? strtotime((string)$commit['timestamp']) : false;
+
             $log = new stdclass();
-            $log->author   = isset($commit['author']['name']) ? (string)$commit['author']['name'] : '';
-            $log->date     = !empty($commit['timestamp']) ? date('Y-m-d H:i:s', strtotime($commit['timestamp'])) : helper::now();
+            $log->author   = 'webhook:' . substr(preg_replace('/[^a-zA-Z0-9._@-]/', '', $rawAuthor), 0, 20);
+            $log->date     = $ts !== false ? date('Y-m-d H:i:s', $ts) : helper::now();
             $log->msg      = $msg;
             $log->revision = isset($commit['id']) ? (string)$commit['id'] : '';
             /* webhook 没有本地仓库，不做 diff 链接（createActionChanges 见空 files 直接返回空）。 */
@@ -339,5 +374,38 @@ class repohookModel extends model
         }
 
         return $handled ? "handled {$handled} commit(s)" : 'no commit matched object pattern';
+    }
+
+    /**
+     * Filter parsed commit objects to those belonging to the hook's product.
+     *
+     * @param  array $objects
+     * @param  int   $productID
+     * @access private
+     * @return array
+     */
+    private function filterObjectsByProduct($objects, $productID)
+    {
+        $filtered = array('stories' => array(), 'tasks' => array(), 'bugs' => array());
+        if(!empty($objects['stories']))
+        {
+            $rows = $this->dao->select('id')->from(TABLE_STORY)->where('id')->in($objects['stories'])->andWhere('product')->eq($productID)->fetchPairs('id', 'id');
+            $filtered['stories'] = array_values($rows);
+        }
+        if(!empty($objects['bugs']))
+        {
+            $rows = $this->dao->select('id')->from(TABLE_BUG)->where('id')->in($objects['bugs'])->andWhere('product')->eq($productID)->fetchPairs('id', 'id');
+            $filtered['bugs'] = array_values($rows);
+        }
+        if(!empty($objects['tasks']))
+        {
+            $projects = $this->dao->select('project')->from(TABLE_PROJECTPRODUCT)->where('product')->eq($productID)->fetchPairs('project', 'project');
+            if($projects)
+            {
+                $rows = $this->dao->select('id')->from(TABLE_TASK)->where('id')->in($objects['tasks'])->andWhere('project')->in($projects)->fetchPairs('id', 'id');
+                $filtered['tasks'] = array_values($rows);
+            }
+        }
+        return $filtered;
     }
 }

@@ -15,7 +15,7 @@ if(!isset($config->framework->autoRepairTable)) $config->framework->autoRepairTa
 if(!isset($config->framework->autoLang))        $config->framework->autoLang        = false;
 
 /* Upload settings. */
-if(!isset($config->allowedTags))   $config->allowedTags   = '<p><span><h1><h2><h3><h4><h5><em><u><strong><br><ol><ul><li><img><a><b><font><hr><pre><div><table><td><th><tr><tbody><embed><style>';
+if(!isset($config->allowedTags))   $config->allowedTags   = '<p><span><h1><h2><h3><h4><h5><em><u><strong><br><ol><ul><li><img><a><b><font><hr><pre><div><table><td><th><tr><tbody>';
 if(!isset($config->accountRule))   $config->accountRule   = '|^[a-zA-Z0-9_]{1}[a-zA-Z0-9_\.]{1,}[a-zA-Z0-9_]{1}$|';
 if(!isset($config->checkVersion))  $config->checkVersion  = true;              // Auto check for new version or not.
 

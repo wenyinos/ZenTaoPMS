@@ -45,4 +45,5 @@ if($rawBody !== false and strlen($rawBody) > $maxBodyBytes)
 }
 
 $result = $common->loadModel('repohook')->receive($_GET, $_SERVER, (string)$rawBody);
+if(!empty($result['httpCode'])) http_response_code((int)$result['httpCode']);
 echo json_encode($result);
