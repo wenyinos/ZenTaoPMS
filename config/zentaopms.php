@@ -51,6 +51,7 @@ if(!isset($config->ipWhiteList)) $config->ipWhiteList = '*';
 /* Legacy debug endpoints (disabled by default for security). */
 if(!isset($config->enableLegacyApi)) $config->enableLegacyApi = false;
 if(!isset($config->enableEditor))    $config->enableEditor    = false;
+if(!isset($config->notMd5Pwd))       $config->notMd5Pwd       = true;
 
 /* Define the tables. */
 define('TABLE_COMPANY',       '`' . $config->db->prefix . 'company`');

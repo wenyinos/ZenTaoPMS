@@ -174,10 +174,41 @@ class userModel extends model
      */
     public function getById($userID, $field = 'account')
     {
+        if(!in_array($field, array('account', 'id', 'email'), true)) return false;
         $user = $this->dao->select('*')->from(TABLE_USER)->where("`$field`")->eq($userID)->fetch();
         if(!$user) return false;
         $user->last = date(DT_DATETIME1, $user->last);
         return $user;
+    }
+
+    /**
+     * Verify current user password against DB record (supports bcrypt(md5(pwd)) and legacy md5).
+     *
+     * @param  string $inputPassword
+     * @param  string $account
+     * @access public
+     * @return bool
+     */
+    public function verifyUserPassword($inputPassword, $account = '')
+    {
+        $inputPassword = (string)$inputPassword;
+        if($inputPassword === '') return false;
+        if($account === '') $account = isset($this->app->user->account) ? (string)$this->app->user->account : '';
+        if($account === '') return false;
+
+        $record = $this->dao->select('password')->from(TABLE_USER)->where('account')->eq($account)->andWhere('deleted')->eq(0)->fetch();
+        if(!$record) return false;
+
+        $stored = (string)$record->password;
+        if($stored === '' or strpos($stored, '!SSO!') === 0) return false;
+
+        if(strlen($stored) === 32 and ctype_xdigit($stored))
+        {
+            if(hash_equals($stored, md5($inputPassword))) return true;
+            if(!empty($this->session->rand) and hash_equals(md5($stored . $this->session->rand), $inputPassword)) return true;
+            return false;
+        }
+        return password_verify(md5($inputPassword), $stored);
     }
 
     /**
@@ -223,7 +254,7 @@ class userModel extends model
             return false;
         }
 
-        if(empty($_POST['verifyPassword']) or $this->post->verifyPassword != md5($this->app->user->password . $this->session->rand))
+        if(empty($_POST['verifyPassword']) or !$this->verifyUserPassword($this->post->verifyPassword))
         {
             dao::$errors['verifyPassword'][] = $this->lang->user->error->verifyPassword;
             return false;
@@ -259,7 +290,7 @@ class userModel extends model
      */
     public function batchCreate()
     {
-        if(empty($_POST['verifyPassword']) or $this->post->verifyPassword != md5($this->app->user->password . $this->session->rand)) die(js::alert($this->lang->user->error->verifyPassword));
+        if(empty($_POST['verifyPassword']) or !$this->verifyUserPassword($this->post->verifyPassword)) die(js::alert($this->lang->user->error->verifyPassword));
 
         $users    = fixer::input('post')->get();
         $data     = array();
@@ -372,7 +403,7 @@ class userModel extends model
             return false;
         }
 
-        if(empty($_POST['verifyPassword']) or $this->post->verifyPassword != md5($this->app->user->password . $this->session->rand))
+        if(empty($_POST['verifyPassword']) or !$this->verifyUserPassword($this->post->verifyPassword))
         {
             dao::$errors['verifyPassword'][] = $this->lang->user->error->verifyPassword;
             return false;
@@ -431,7 +462,7 @@ class userModel extends model
      */
     public function updateSessionRandom()
     {
-        $random = mt_rand();
+        $random = random_int(100000, 999999999);
         $this->session->set('rand', $random);
 
         return $random;
@@ -446,7 +477,7 @@ class userModel extends model
     public function batchEdit()
     {
         $data = fixer::input('post')->get();
-        if(empty($_POST['verifyPassword']) or $this->post->verifyPassword != md5($this->app->user->password . $this->session->rand)) die(js::alert($this->lang->user->error->verifyPassword));
+        if(empty($_POST['verifyPassword']) or !$this->verifyUserPassword($this->post->verifyPassword)) die(js::alert($this->lang->user->error->verifyPassword));
 
         $oldUsers     = $this->dao->select('id, account, email')->from(TABLE_USER)->where('id')->in(array_keys($data->account))->fetchAll('id');
         $accountGroup = $this->dao->select('id, account')->from(TABLE_USER)->where('account')->in($data->account)->fetchGroup('account', 'id');
@@ -545,7 +576,7 @@ class userModel extends model
             return false;
         }
 
-        if(empty($_POST['originalPassword']) or md5($this->post->originalPassword) != $this->app->user->password)
+        if(empty($_POST['originalPassword']) or !$this->verifyUserPassword($this->post->originalPassword))
         {
             dao::$errors['originalPassword'][] = $this->lang->user->error->originalPassword;
             return false;
@@ -681,6 +712,7 @@ class userModel extends model
 
         $user->rights = $this->authorize($account);
         $user->groups = $this->getGroups($account);
+        if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
         $this->session->set('user', $user);
         $this->app->user = $this->session->user;
         $this->loadModel('action')->create('user', $user->id, 'login');
@@ -702,6 +734,7 @@ class userModel extends model
 
         $user->rights = $this->authorize($account);
         $user->groups = $this->getGroups($account);
+        if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
         $this->session->set('user', $user);
         $this->app->user = $this->session->user;
         $this->loadModel('action')->create('user', $user->id, 'login');
@@ -793,9 +826,17 @@ class userModel extends model
      */
     public function keepLogin($user)
     {
-        setcookie('keepLogin', 'on', $this->config->cookieLife, $this->config->webRoot);
-        setcookie('za', $user->account, $this->config->cookieLife, $this->config->webRoot);
-        setcookie('zp', sha1($user->account . $user->password . $this->server->request_time), $this->config->cookieLife, $this->config->webRoot);
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+        $opts = array(
+            'expires'  => $this->config->cookieLife,
+            'path'     => !empty($this->config->webRoot) ? $this->config->webRoot : '/',
+            'secure'   => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        );
+        setcookie('keepLogin', 'on', $opts);
+        setcookie('za', $user->account, $opts);
+        setcookie('zp', sha1($user->account . $user->password . $this->server->request_time), $opts);
     }
 
     /**

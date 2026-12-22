@@ -7,11 +7,10 @@ class user extends control
     {
         if(isset($this->app->user->id)) $this->loadModel('action')->create('user', $this->app->user->id, 'logout');
 
-        $wyCfg = $this->config->user->wyauth;
-        if(!empty($wyCfg['enabled'])) $this->loadModel('user')->wyauthRevoke();
-        session_destroy();
-        setcookie('za', false);
-        setcookie('zp', false);
+        $wyCfg  = $this->config->user->wyauth;
+        $wyUser = $this->loadModel('user');
+        if(!empty($wyCfg['enabled'])) $wyUser->wyauthRevoke();
+        $wyUser->wyauthLocalLogout();
 
         if($this->app->getViewType() == 'json') die(json_encode(array('status' => 'success')));
         if(!empty($wyCfg['enabled'])) $this->locate($wyCfg['logoutUrl']);

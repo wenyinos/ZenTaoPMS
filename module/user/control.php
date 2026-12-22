@@ -366,16 +366,41 @@ class user extends control
      * @access public
      * @return void
      */
+    /**
+     * Validate referer is a safe relative path or same-origin URL (prevent Open Redirect).
+     *
+     * @param  string $url
+     * @access private
+     * @return bool
+     */
+    private function isSafeReferer($url)
+    {
+        $url = trim((string)$url);
+        if($url === '' or preg_match('/[\r\n\0]/', $url)) return false;
+        if($url[0] === '/')
+        {
+            return strlen($url) === 1 or ($url[1] !== '/' and $url[1] !== '\\');
+        }
+        $parts = parse_url($url);
+        if(!$parts or empty($parts['scheme']) or empty($parts['host'])) return false;
+        $scheme = strtolower($parts['scheme']);
+        if(!in_array($scheme, array('http', 'https'), true)) return false;
+        $currentHost = isset($_SERVER['HTTP_HOST']) ? strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'])) : '';
+        return $currentHost !== '' and strtolower($parts['host']) === $currentHost;
+    }
+
     public function setReferer($referer = '')
     {
+        $candidate = '';
         if(!empty($referer))
         {
-            $this->referer = helper::safe64Decode($referer);
+            $candidate = helper::safe64Decode($referer);
         }
         else
         {
-            $this->referer = $this->server->http_referer ? $this->server->http_referer: '';
+            $candidate = $this->server->http_referer ? $this->server->http_referer : '';
         }
+        $this->referer = $this->isSafeReferer($candidate) ? $candidate : '';
     }
 
     /**
@@ -554,10 +579,21 @@ class user extends control
         if($this->app->user->admin and $this->app->user->account == $user->account) return;
         if($_POST)
         {
-            if($this->post->verifyPassword != md5($this->app->user->password . $this->session->rand)) die(js::alert($this->lang->user->error->verifyPassword));
+            if(!$this->user->verifyUserPassword($this->post->verifyPassword)) die(js::alert($this->lang->user->error->verifyPassword));
+            $this->user->updateSessionRandom();
             $this->user->delete(TABLE_USER, $userID);
             if(!dao::isError())
             {
+                // 删除账号时同步吊销其 MCP 个人密钥
+                if(!empty($user->account))
+                {
+                    $this->dao->delete()->from(TABLE_CONFIG)
+                        ->where('owner')->eq('system')
+                        ->andWhere('module')->eq('mcp')
+                        ->andWhere('section')->eq('keys')
+                        ->andWhere('`key`')->eq($user->account)
+                        ->exec();
+                }
                 $this->loadModel('mail');
                 if($this->config->mail->mta == 'sendcloud' and !empty($user->email)) $this->mail->syncSendCloud('delete', $user->email);
             }
@@ -667,8 +703,9 @@ class user extends control
                 die(helper::removeUTF8Bom(json_encode(array('status' => 'success') + $data)));
             }
 
-            if(strpos($this->referer, $loginLink) === false and 
-               strpos($this->referer, $denyLink)  === false and $this->referer
+            if($this->referer and $this->isSafeReferer($this->referer) and
+               strpos($this->referer, $loginLink) === false and 
+               strpos($this->referer, $denyLink)  === false
             )
             {
                 die(js::locate($this->referer, 'parent'));
@@ -679,15 +716,11 @@ class user extends control
             }
         }
 
-        /* Passed account and password by post or get. */
-        if(!empty($_POST) or (isset($_GET['account']) and isset($_GET['password'])))
+        /* Only accept credentials via POST (prevent password leaking in URL/logs). */
+        if(!empty($_POST))
         {
-            $account  = '';
-            $password = '';
-            if($this->post->account)  $account  = $this->post->account;
-            if($this->get->account)   $account  = $this->get->account;
-            if($this->post->password) $password = $this->post->password;
-            if($this->get->password)  $password = $this->get->password;
+            $account  = $this->post->account ? $this->post->account : '';
+            $password = $this->post->password ? $this->post->password : '';
 
             if($this->user->checkLocked($account))
             {
@@ -704,15 +737,16 @@ class user extends control
                 /* Authorize him and save to session. */
                 $user->rights = $this->user->authorize($account);
                 $user->groups = $this->user->getGroups($account);
+                if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
                 $this->session->set('user', $user);
                 $this->app->user = $this->session->user;
                 $this->loadModel('action')->create('user', $user->id, 'login');
                 $this->loadModel('score')->create('user', 'login');
-                /* Keep login. */
-                if($this->post->keepLogin) $this->user->keepLogin($user);
+                /* Keep login (disabled when wyauth SSO is enabled). */
+                if($this->post->keepLogin and empty($this->config->user->wyauth['enabled'])) $this->user->keepLogin($user);
 
                 /* Go to the referer. */
-                if($this->post->referer and strpos($this->post->referer, $loginLink) === false and strpos($this->post->referer, $denyLink) === false)
+                if($this->post->referer and $this->isSafeReferer($this->post->referer) and strpos($this->post->referer, $loginLink) === false and strpos($this->post->referer, $denyLink) === false)
                 {
                     if($this->app->getViewType() == 'json')
                     {

@@ -11,7 +11,7 @@ class ssoModel extends model
     {
         if(!isset($this->config->sso->turnon) or !$this->config->sso->turnon) return false;
         if(empty($this->config->sso->key)) return false;
-        return $this->get->hash == $this->config->sso->key;
+        return hash_equals((string)$this->config->sso->key, (string)$this->get->hash);
     }
 
     /**

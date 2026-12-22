@@ -18,10 +18,23 @@ class sso extends control
      * @access public
      * @return void
      */
+    private function isSafeLocate($url)
+    {
+        $url = trim((string)$url);
+        if($url === '' or preg_match('/[\r\n\0]/', $url)) return false;
+        if($url[0] === '/') return strlen($url) === 1 or ($url[1] !== '/' and $url[1] !== '\\');
+        $parts = parse_url($url);
+        if(!$parts or empty($parts['scheme']) or empty($parts['host'])) return false;
+        if(!in_array(strtolower($parts['scheme']), array('http', 'https'), true)) return false;
+        $currentHost = isset($_SERVER['HTTP_HOST']) ? strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'])) : '';
+        return $currentHost !== '' and strtolower($parts['host']) === $currentHost;
+    }
+
     public function login($type = 'notify')
     {
         $referer = empty($_GET['referer']) ? '' : $this->get->referer;
-        $locate  = empty($referer) ? getWebRoot() : base64_decode($referer);
+        $decoded = empty($referer) ? '' : base64_decode($referer);
+        $locate  = ($decoded !== '' and $this->isSafeLocate($decoded)) ? $decoded : getWebRoot();
 
         $this->app->loadConfig('sso');
         if(!$this->config->sso->turnon) die($this->locate($locate));
@@ -47,13 +60,13 @@ class sso extends control
             $this->locate($location);
         }
 
-        if($this->get->status == 'success' and md5($this->get->data) == $this->get->md5)
+        if($this->get->status == 'success' and hash_equals(md5((string)$this->get->data), (string)$this->get->md5))
         {
             $last = $this->server->request_time;
             $data = json_decode(base64_decode($this->get->data));
 
             $token = $data->token;
-            if($data->auth == md5($code . $userIP . $token . $key))
+            if(hash_equals(md5($code . $userIP . $token . $key), (string)$data->auth))
             {
                 $user = $this->sso->getBindUser($data->account);
                 if(!$user)
@@ -83,6 +96,7 @@ class sso extends control
 
                 $this->dao->update(TABLE_USER)->set('visits = visits + 1')->set('ip')->eq($userIP)->set('last')->eq($last)->where('account')->eq($user->account)->exec();
 
+                if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
                 $this->session->set('user', $user);
                 $this->app->user = $this->session->user;
                 $this->loadModel('action')->create('user', $user->id, 'login');
@@ -124,9 +138,13 @@ class sso extends control
 
         if($this->get->status == 'success')
         {
-            session_destroy();
-            setcookie('za', false);
-            setcookie('zp', false);
+            $webRoot = !empty($this->config->webRoot) ? $this->config->webRoot : '/';
+            $opts = array('expires' => time() - 3600, 'path' => $webRoot, 'httponly' => true, 'samesite' => 'Lax');
+            $_SESSION = array();
+            if(session_status() === PHP_SESSION_ACTIVE) @session_destroy();
+            setcookie('za', '', $opts);
+            setcookie('zp', '', $opts);
+            setcookie('keepLogin', '', $opts);
             $this->locate($this->createLink('user', 'login'));
         }
         $this->locate($this->createLink('user', 'logout'));
@@ -171,7 +189,7 @@ class sso extends control
         $userIP  = $this->server->remote_addr;
         $code    = $this->config->sso->code;
         $key     = $this->config->sso->key;
-        if($ssoData->auth != md5($code . $userIP . $ssoData->token . $key))die();
+        if(!hash_equals(md5($code . $userIP . $ssoData->token . $key), (string)$ssoData->auth)) die();
 
         $this->loadModel('user');
         if($_POST)
@@ -183,12 +201,16 @@ class sso extends control
             $user->rights = $this->user->authorize($user->account);
             $user->groups = $this->user->getGroups($user->account);
 
+            $last = $this->server->request_time;
             $user->last   = date(DT_DATETIME1, $last);
+            if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
             $this->session->set('user', $user);
             $this->app->user = $this->session->user;
             $this->loadModel('action')->create('user', $user->id, 'login');
             unset($_SESSION['ssoData']);
-            die(js::locate(helper::safe64Decode($referer), 'parent'));
+            $target = helper::safe64Decode($referer);
+            if(!$this->isSafeLocate($target)) $target = getWebRoot();
+            die(js::locate($target, 'parent'));
         }
         $this->view->title = $this->lang->sso->bind;
         $this->view->users = $this->user->getPairs('noclosed|nodeleted');
@@ -230,6 +252,7 @@ class sso extends control
      */
     public function bindUser()
     {
+        if(!$this->sso->checkKey() and empty($this->app->user->admin)) return false;
         if($_POST)
         {
             $this->dao->update(TABLE_USER)->set('ranzhi')->eq('')->where('ranzhi')->eq($this->post->ranzhiAccount)->exec();
@@ -247,6 +270,7 @@ class sso extends control
      */
     public function createUser()
     {
+        if(!$this->sso->checkKey() and empty($this->app->user->admin)) return false;
         if($_POST)
         {
             $result = $this->sso->createUser();

@@ -1,9 +1,4 @@
 $(document).ready(function()
 {
-    $('#dataform').submit(function()
-    {
-        var password = $('input#verifyPassword').val();
-        var rand = $('input#verifyRand').val();
-        $('input#verifyPassword').val(md5(md5(password) + rand));
-    });
+    /* 双层哈希模式下直接提交密码（由服务端统一校验 bcrypt(md5(pwd)) 或历史 md5） */
 });

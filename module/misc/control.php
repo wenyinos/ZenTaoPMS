@@ -141,7 +141,6 @@ class misc extends control
     public function qrCode()
     {
         $loginAPI = common::getSysURL() . $this->config->webRoot;
-        $session  = $this->loadModel('user')->isLogon() ? '?' . $this->config->sessionVar . '=' . session_id() : '';
 
         if(!extension_loaded('gd'))
         {
@@ -150,7 +149,7 @@ class misc extends control
         }
 
         $this->app->loadClass('qrcode');
-        QRcode::png($loginAPI . $session, false, 4, 9);
+        QRcode::png($loginAPI, false, 4, 9);
     }
 
     /**

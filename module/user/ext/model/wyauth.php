@@ -29,13 +29,16 @@ public function wyauthApi($action, $data)
 			CURLOPT_POSTFIELDS => $body,
 			CURLOPT_HTTPHEADER => $headers,
 			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_FOLLOWLOCATION => false,
+			CURLOPT_SSL_VERIFYPEER => true,
+			CURLOPT_SSL_VERIFYHOST => 2,
 			CURLOPT_TIMEOUT => intval($cfg['timeout']),
 			CURLOPT_CONNECTTIMEOUT => intval($cfg['timeout']),
 		));
 		$response = curl_exec($ch);
 		$errno = curl_errno($ch);
-		curl_close($ch);
-		if($errno !== 0 || $response === false) return null;
+		$httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		if($errno !== 0 || $response === false || $httpCode >= 400) return null;
 	}
 	else
 	{
@@ -67,7 +70,8 @@ public function wyauthPasswordHash($password_md5)
 public function wyauthPasswordVerify($password_md5, $stored)
 {
 	$stored = (string)$stored;
-	if(strlen($stored) === 32) return $stored === (string)$password_md5;   // 兼容历史 md5 值（纵深防御）
+	if($stored === '' or strpos($stored, '!SSO!') === 0) return false;
+	if(strlen($stored) === 32) return hash_equals($stored, (string)$password_md5);   // 兼容历史 md5 值（纵深防御）
 	return password_verify((string)$password_md5, $stored);
 }
 
@@ -80,8 +84,38 @@ public function wyauthFixStoredPassword($account)
 	if(!$record) return;
 	if(strlen((string)$record->password) === 32 and ctype_xdigit((string)$record->password))
 	{
-		$this->dao->update(TABLE_USER)->set('password')->eq($this->wyauthPasswordHash($record->password))->where('id')->eq($record->id)->exec();
+		$newHash = $this->wyauthPasswordHash($record->password);
+		$this->dao->update(TABLE_USER)->set('password')->eq($newHash)->where('id')->eq($record->id)->exec();
+		if(isset($this->app->user->account) and $this->app->user->account === $account) $this->app->user->password = $newHash;
+		if(isset($_SESSION['user']->account) and $_SESSION['user']->account === $account) $_SESSION['user']->password = $newHash;
 	}
+}
+
+// 统一本地登出：清空内存用户对象、销毁会话与 cookie（含 webRoot path），防止旧登录态残留或被复活
+public function wyauthLocalLogout()
+{
+	$webRoot  = !empty($this->config->webRoot) ? $this->config->webRoot : '/';
+	$isHttps  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+	$opts = array('expires' => time() - 3600, 'path' => $webRoot, 'httponly' => true, 'samesite' => 'Lax', 'secure' => $isHttps);
+
+	$_SESSION = array();
+	if(session_status() === PHP_SESSION_ACTIVE)
+	{
+		$sessName = session_name();
+		if($sessName !== '') setcookie($sessName, '', $opts);
+		@session_destroy();
+	}
+	setcookie('za', '', $opts);
+	setcookie('zp', '', $opts);
+	setcookie('keepLogin', '', $opts);
+	unset($this->app->user);
+}
+
+// 覆盖原生 identifyByCookie：启用统一认证期间彻底禁用原生 za/zp Cookie 自动登录，防空密码/旧 Cookie 绕过 SSO
+public function identifyByCookie()
+{
+	if(!empty($this->config->user->wyauth['enabled'])) return false;
+	return parent::identifyByCookie();
 }
 
 // 用户 upsert（中心权威）：不存在则建号（visits=1），存在则按需同步密码；
@@ -101,7 +135,8 @@ public function wyauthUpsert($payload)
 	{
 		$data = new stdclass();
 		$data->account  = $account;
-		$data->password = $password_md5 !== '' ? $this->wyauthPasswordHash($password_md5) : '';
+		// 无密码 SSO 建号禁止写空串；char(32) 兼容的 29B 非 hex 不可登录哨兵
+		$data->password = $password_md5 !== '' ? $this->wyauthPasswordHash($password_md5) : ('!SSO!' . bin2hex(random_bytes(12)));
 		$data->realname = !empty($payload['realname']) ? $payload['realname'] : $account;
 		$data->email    = isset($payload['email']) ? $payload['email'] : '';
 		$data->role     = 'dev';
@@ -114,6 +149,7 @@ public function wyauthUpsert($payload)
 	}
 	else
 	{
+		if(!empty($user->deleted)) return false;   // 已软删账号禁止通过 SSO 自动登录或覆写
 		if($password_md5 !== '') $this->dao->update(TABLE_USER)->set('password')->eq($this->wyauthPasswordHash($password_md5))->where('id')->eq($user->id)->exec();
 		if(intval($user->visits) == 0) $this->dao->update(TABLE_USER)->set('visits')->eq(1)->where('id')->eq($user->id)->exec();
 
@@ -148,20 +184,36 @@ public function wyauthUpsert($payload)
 	// 统计与最后登录（与原生 identify 行为一致）
 	$this->dao->update(TABLE_USER)->set('visits = visits + 1')->set('ip')->eq($this->server->remote_addr)->set('last')->eq($now)->where('account')->eq($account)->exec();
 
-	// 按中心的 zentao_groups 数组重写用户组（中心权威）
-	$groups = isset($payload['zentao_groups']) && is_array($payload['zentao_groups']) ? $payload['zentao_groups'] : array();
-	$this->dao->delete()->from(TABLE_USERGROUP)->where('account')->eq($account)->exec();
-	foreach($groups as $gid)
+	// 按中心的 zentao_groups 数组差量同步用户组（MyISAM 下避免先全删后失败导致清空权限）
+	if(array_key_exists('zentao_groups', $payload) && is_array($payload['zentao_groups']))
 	{
-		$gid = intval($gid);
-		if($gid <= 0) continue;
-		$row = new stdclass();
-		$row->account = $account;
-		$row->group   = $gid;
-		$this->dao->insert(TABLE_USERGROUP)->data($row)->exec();
+		$targetGroups = array();
+		foreach($payload['zentao_groups'] as $gid)
+		{
+			$gid = intval($gid);
+			if($gid > 0) $targetGroups[$gid] = $gid;
+		}
+		$currentRows = $this->dao->select('`group`')->from(TABLE_USERGROUP)->where('account')->eq($account)->fetchAll();
+		$currentGroups = array();
+		foreach($currentRows as $crow)
+		{
+			$gid = intval($crow->group);
+			$currentGroups[$gid] = $gid;
+		}
+		foreach(array_diff_key($currentGroups, $targetGroups) as $gid)
+		{
+			$this->dao->delete()->from(TABLE_USERGROUP)->where('account')->eq($account)->andWhere('`group`')->eq($gid)->exec();
+		}
+		foreach(array_diff_key($targetGroups, $currentGroups) as $gid)
+		{
+			$row = new stdclass();
+			$row->account = $account;
+			$row->group   = $gid;
+			$this->dao->insert(TABLE_USERGROUP)->data($row)->exec();
+		}
 	}
 
-	return $this->dao->select('*')->from(TABLE_USER)->where('account')->eq($account)->fetch();
+	return $this->dao->select('*')->from(TABLE_USER)->where('account')->eq($account)->andWhere('deleted')->eq(0)->fetch();
 }
 
 // 登录路径：中心 verify + 同步。返回 'ok'（已同步，走原生逻辑命中）/ 'deny'（中心明确拒绝）/ 'fallback'（中心不可达，降级本地）
@@ -211,8 +263,9 @@ public function identifyByWyAuth($resp = false)
 	}
 
 	$user = $this->wyauthUpsert($resp['data']);
-	if(!$user) return false;
+	if(!$user or !empty($user->deleted)) return false;
 
+	if(session_status() === PHP_SESSION_ACTIVE) @session_regenerate_id(true);
 	unset($_SESSION['wy_sso_denied_ticket']);
 	$_SESSION['wy_sso_ticket_cur'] = $ticket;   // 记录本次票据（供一致性比对）
 	$user->lastTime       = $user->last;
@@ -224,7 +277,7 @@ public function identifyByWyAuth($resp = false)
 	$this->app->user = $this->session->user;
 	$this->loadModel('action')->create('user', $user->id, 'login');
 	$this->loadModel('common')->loadConfigFromDB();
-	$this->keepLogin($user);
+	// SSO 启用期间不签发原生 za/zp 记住登录 Cookie，避免绕过统一认证撤票
 	return true;
 }
 
@@ -300,14 +353,17 @@ public function authorize($account)
 {
 	if($account != 'guest') return parent::authorize($account);
 
-	// 与原生 guest 分支同构，仅将 name 查找改为 id（11 = 注册用户组，见 production-zentao-groups.sql）
+	// 优先按 role='guest' 查找，找不到再回退 id=11（兼容历史中文化组名）
+	$guestGroupID = (int)$this->dao->select('id')->from(TABLE_GROUP)->where('role')->eq('guest')->fetch('id');
+	if($guestGroupID <= 0) $guestGroupID = 11;
+
 	$rights = array();
-	$acl    = $this->dao->select('acl')->from(TABLE_GROUP)->where('id')->eq(11)->fetch('acl');
+	$acl    = $this->dao->select('acl')->from(TABLE_GROUP)->where('id')->eq($guestGroupID)->fetch('acl');
 	$acls   = empty($acl) ? array() : json_decode($acl, true);
 
 	$sql = $this->dao->select('module, method')->from(TABLE_GROUP)->alias('t1')
 		->leftJoin(TABLE_GROUPPRIV)->alias('t2')->on('t1.id = t2.group')
-		->where('t1.id')->eq(11);
+		->where('t1.id')->eq($guestGroupID);
 
 	$stmt = $sql->query();
 	if(!$stmt) return array('rights' => $rights, 'acls' => $acls);
@@ -329,6 +385,30 @@ public function create()
 	return $result;
 }
 
+// 覆盖原生 batchCreate：批量建号后升级 32 位 md5 为双层哈希
+public function batchCreate()
+{
+	$result = parent::batchCreate();
+	if(isset($this->post->account) and is_array($this->post->account))
+	{
+		foreach($this->post->account as $acc)
+		{
+			$acc = trim((string)$acc);
+			if($acc !== '') $this->wyauthFixStoredPassword($acc);
+		}
+	}
+	return $result;
+}
+
+// 覆盖原生 resetPassword：重置密码后升级 32 位 md5 为双层哈希
+public function resetPassword()
+{
+	$result = parent::resetPassword();
+	$account = isset($this->post->account) ? trim((string)$this->post->account) : '';
+	if($account !== '') $this->wyauthFixStoredPassword($account);
+	return $result;
+}
+
 // 覆盖原生 identify：本地验证支持双层哈希（bcrypt(md5(明文))）。
 // 原生 SQL 以 password = md5($password) 预筛，双层值无法命中，故改为先按账号取记录、在 PHP 层校验；
 // 32 位（auth hash）与 40 位（sha1）路径保持原生逻辑（库值作为"密钥"参与计算，与格式无关）
@@ -346,23 +426,27 @@ public function identify($account, $password)
 	$user = false;
 	if($record)
 	{
+		$storedPwd = (string)$record->password;
+		// 空密码或 !SSO! 无本地密码哨兵账号：拒绝全部本地/auth hash 分支
+		if($storedPwd === '' or strpos($storedPwd, '!SSO!') === 0) return false;
+
 		$passwordLength = strlen($password);
 		if($passwordLength < 32)
 		{
 			// 明文交互登录：双层哈希校验（兼容历史 32 位 md5 值）
-			if($this->wyauthPasswordVerify(md5($password), $record->password)) $user = $record;
+			if($this->wyauthPasswordVerify(md5($password), $storedPwd)) $user = $record;
 		}
 		elseif($passwordLength == 32)
 		{
-			$hash = $this->session->rand ? md5($record->password . $this->session->rand) : $record->password;
-			$user = $password == $hash ? $record : '';
+			$hash = $this->session->rand ? md5($storedPwd . $this->session->rand) : $storedPwd;
+			$user = hash_equals($hash, (string)$password) ? $record : false;
 		}
 		elseif($passwordLength == 40)
 		{
-			$hash = sha1($record->account . $record->password . $record->last);
-			$user = $password == $hash ? $record : '';
+			$hash = sha1($record->account . $storedPwd . $record->last);
+			$user = hash_equals($hash, (string)$password) ? $record : false;
 		}
-		if(!$user and md5($password) == $record->password) $user = $record;
+		if(!$user and $this->wyauthPasswordVerify(md5($password), $storedPwd)) $user = $record;
 	}
 
 	if($user)

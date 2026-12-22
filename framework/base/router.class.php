@@ -848,8 +848,19 @@ class baseRouter
         if(!defined('SESSION_STARTED'))
         {
             $sessionName = $this->config->sessionVar;
+            $webRoot     = !empty($this->config->webRoot) ? $this->config->webRoot : '/';
+            $isHttps     = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+
+            @ini_set('session.use_strict_mode', '1');
+            @ini_set('session.use_only_cookies', '1');
+            session_set_cookie_params(array(
+                'lifetime' => 0,
+                'path'     => $webRoot,
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ));
             session_name($sessionName);
-            if(isset($_GET[$this->config->sessionVar])) session_id($_GET[$this->config->sessionVar]);
             session_start();
             define('SESSION_STARTED', true);
         }

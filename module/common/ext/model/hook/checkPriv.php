@@ -42,10 +42,7 @@ if(!empty($wyCfg['enabled']))
 			if($wyCur === '')
 			{
 				// 中心票据已清除（中心已退出）→ 本地登出并定向回中心（避免本请求按旧登录态渲染）
-				$_SESSION = array();
-				session_destroy();
-				setcookie('za', false);
-				setcookie('zp', false);
+				$wyUser->wyauthLocalLogout();
 				die(header('location: ' . $wyCfg['loginUrl']));
 			}
 			else
@@ -59,22 +56,10 @@ if(!empty($wyCfg['enabled']))
 						// 新票据有效且非当前身份 → 切换为新账号（传入响应，避免重复请求）
 						$wyUser->identifyByWyAuth($wyResp);
 					}
-					elseif($wyCode > 0 && $wyCode < 2000)
-					{
-						// 新票据业务拒绝（未开通/禁用/不存在）→ 本地登出并定向回中心
-						$_SESSION = array();
-						session_destroy();
-						setcookie('za', false);
-						setcookie('zp', false);
-						die(header('location: ' . $wyCfg['loginUrl']));
-					}
 					else
 					{
-						// 票据无效/过期（2xxx）/协议异常（3xxx）→ 本地登出并定向回中心
-						$_SESSION = array();
-						session_destroy();
-						setcookie('za', false);
-						setcookie('zp', false);
+						// 新票据业务拒绝（1xxx）/ 失效过期（2xxx）/ 协议异常（3xxx）→ 统一本地登出并定向回中心
+						$wyUser->wyauthLocalLogout();
 						die(header('location: ' . $wyCfg['loginUrl']));
 					}
 				}
@@ -98,18 +83,14 @@ if(!empty($wyCfg['enabled']))
 				$wyCode = isset($wyCheck['code']) ? intval($wyCheck['code']) : -1;
 				if($wyCode !== 0)
 				{
-					// 本地登出（同原生 logout 的本地部分；票据已失效无需 revoke）
-					$_SESSION = array();   // 先清空内存，避免本请求结束时重新写回（复活）
-					session_destroy();
-					setcookie('za', false);
-					setcookie('zp', false);
-					unset($_SESSION['wy_sso_checked_at']);
-
+					// 本地登出并立即终止当次 POST，防止旧 $app->user 继续执行或被 identifyByCookie 复活
+					$wyUser->wyauthLocalLogout();
 					if($wyCode > 0 && $wyCode < 2000)
 					{
 						die(header('location: ' . $wyCfg['loginUrl']));
 					}
-					// 2xxx（中心已登出/撤票）：静默降级为游客继续本请求
+					http_response_code(401);
+					die('Session expired.');
 				}
 			}
 		}
