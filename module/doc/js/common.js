@@ -210,8 +210,8 @@ $(document).ready(function()
 /* 目录/文档排序模式：拖动后顺序自动保存（目录走 tree::updateOrder，文档走 doc::updateDocOrder）。 */
 function setSortMode(mode)
 {
-    if(mode == 'catalog') $('#docMenu').addClass('sortable-active');
-    if(mode == 'doc')     $('#filesPanel tbody').addClass('sortable-active');
+    if(mode == 'catalog') $('#docsTree, #docMenu').addClass('sortable-active');
+    if(mode == 'doc')     $('#docList tbody, #filesPanel tbody').addClass('sortable-active');
     sortMode = mode;
 }
 
@@ -222,17 +222,18 @@ $(document).ready(function()
     if(typeof config === 'undefined') return;
 
     /* 目录排序 */
-    if($('#docMenu').length)
+    var $catalogList = $('#docsTree, #docMenu');
+    if($catalogList.length)
     {
-        $('#docMenu').sortable(
+        $catalogList.sortable(
         {
-            trigger: '.sortable-active .tree-item, .sortable-active > li',
-            selector: '.tree-item, li',
+            trigger: '.sortable-active li[data-id], .sortable-active .tree-item',
+            selector: 'li[data-id], .tree-item',
             finish: function()
             {
                 var orders = {};
                 var orderNext = 1;
-                $('#docMenu .tree-item, #docMenu > li').each(function()
+                $catalogList.find('li[data-id], .tree-item').each(function()
                 {
                     var id = $(this).data('id');
                     if(id) orders[id] = orderNext ++;
@@ -251,16 +252,17 @@ $(document).ready(function()
     }
 
     /* 文档排序 */
-    if($('#filesPanel tbody').length)
+    var $docBody = $('#docList tbody, #filesPanel tbody');
+    if($docBody.length)
     {
-        $('#filesPanel tbody').sortable(
+        $docBody.sortable(
         {
-            trigger: '.sortable-active tr',
-            selector: 'tr',
+            trigger: '.sortable-active tr[data-id]',
+            selector: 'tr[data-id]',
             finish: function()
             {
                 var orders = [];
-                $('#filesPanel tbody tr').each(function()
+                $docBody.find('tr[data-id]').each(function()
                 {
                     var id = $(this).data('id');
                     if(id) orders.push(id);

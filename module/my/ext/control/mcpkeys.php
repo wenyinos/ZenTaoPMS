@@ -8,17 +8,36 @@ class my extends control
 {
     public function mcpkeys()
     {
+        header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        header('Pragma: no-cache');
+
         $this->loadModel('my')->setMenu();
 
         $account = $this->app->user->account;
         $mcp     = $this->loadModel('mcp');
 
+        $csrfToken = (string)$this->session->mcpCsrfToken;
+        if($csrfToken === '')
+        {
+            $csrfToken = bin2hex(random_bytes(16));
+            $this->session->set('mcpCsrfToken', $csrfToken);
+        }
+
         /* 按请求方法判定生成动作：禅道全局 JS（all.js 的 setForm）在提交瞬间会禁用 submit 按钮，
            被禁用按钮的 name/value 不会进入请求体，故不能以按钮字段是否存在来判断。 */
         if($this->server->request_method === 'POST')
         {
-            if($mcp->generateUserSecret($account) === '') $this->view->error = $this->lang->my->mcpGenFail;
-            else $this->locate($this->createLink('my', 'mcpkeys'));
+            $postedToken = isset($_POST['csrfToken']) ? (string)$_POST['csrfToken'] : '';
+            if($postedToken === '' or !hash_equals($csrfToken, $postedToken))
+            {
+                $this->view->error = 'CSRF token invalid';
+            }
+            else
+            {
+                $this->session->set('mcpCsrfToken', bin2hex(random_bytes(16)));
+                if($mcp->generateUserSecret($account) === '') $this->view->error = $this->lang->my->mcpGenFail;
+                else $this->locate($this->createLink('my', 'mcpkeys'));
+            }
         }
 
         $secret = $mcp->getUserSecret($account);
@@ -27,6 +46,7 @@ class my extends control
         $this->view->account           = $account;
         $this->view->realname          = $this->app->user->realname;
         $this->view->secret            = $secret;
+        $this->view->csrfToken         = (string)$this->session->mcpCsrfToken;
         $this->view->envText           = $this->buildEnvText($secret, $account);
         $this->view->clientDownloadUrl = 'https://github.com/wenyinos/ZenTaoPMS/releases/latest';
         $this->view->position[]        = $this->lang->my->mcpkeys;

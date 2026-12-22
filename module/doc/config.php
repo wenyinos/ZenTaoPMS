@@ -18,9 +18,11 @@ $config->doc->custom = new stdclass();
 $config->doc->custom->objectLibs = $config->doc->customObjectLibs;
 
 $config->doc->editor = new stdclass();
-$config->doc->editor->create = array('id' => 'content', 'tools' => 'fullTools');
-$config->doc->editor->edit   = array('id' => 'content', 'tools' => 'fullTools');
-$config->doc->editor->view   = array('id' => 'comment,lastComment', 'tools' => 'simple');
+$config->doc->editor->create         = array('id' => 'content', 'tools' => 'fullTools');
+$config->doc->editor->edit           = array('id' => 'content', 'tools' => 'fullTools');
+$config->doc->editor->view           = array('id' => 'comment,lastComment', 'tools' => 'simple');
+$config->doc->editor->createtemplate = array('id' => 'content', 'tools' => 'fullTools');
+$config->doc->editor->edittemplate   = array('id' => 'content', 'tools' => 'fullTools');
 
 $config->doc->markdown = new stdclass();
 $config->doc->markdown->create = array('id' => 'contentMarkdown', 'tools' => 'withchange');

@@ -29,7 +29,7 @@
       <tr>
         <td colspan='2' class='text-center form-actions'>
           <?php echo html::submitButton();?>
-          <button type='button' class='btn btn-default' data-dismiss='modal'><?php echo $lang->cancel;?></button>
+          <button type='button' class='btn btn-default' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><?php echo $lang->cancel;?></button>
         </td>
       </tr>
     </table>

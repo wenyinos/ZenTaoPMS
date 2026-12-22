@@ -17,7 +17,7 @@ if(empty($config->notMd5Pwd))js::import($jsRoot . 'md5.js');
       <header>
         <h2><?php printf($lang->welcome, $app->company->name);?></h2>
         <div class="actions dropdown dropdown-hover" id='langs'>
-          <button type='button' class='btn' title='Change Language/更换语言/更換語言'><?php echo $config->langs[$this->app->getClientLang()]; ?> <span class="caret"></span></button>
+          <button type='button' class='btn' data-toggle='dropdown' title='Change Language/更换语言/更換語言'><?php echo $config->langs[$this->app->getClientLang()]; ?> <span class="caret"></span></button>
           <ul class="dropdown-menu pull-right">
             <?php foreach($config->langs as $key => $value):?>
             <li><a class="switch-lang" data-value="<?php echo $key; ?>"><?php echo $value; ?></a></li>

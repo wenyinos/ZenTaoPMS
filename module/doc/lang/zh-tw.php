@@ -123,12 +123,12 @@ $lang->doc->browseTypeList['list'] = '列表';
 $lang->doc->browseTypeList['grid'] = '目錄';
 
 $lang->doc->fastMenuList['byediteddate']  = '最近更新';
-//$lang->doc->fastMenuList['visiteddate']   = '最近訪問';
+$lang->doc->fastMenuList['visitedbyme']   = '最近瀏覽';
 $lang->doc->fastMenuList['openedbyme']    = '我的文檔';
 $lang->doc->fastMenuList['collectedbyme'] = '我的收藏';
 
 $lang->doc->fastMenuIconList['byediteddate']  = 'icon-folder-upload';
-//$lang->doc->fastMenuIconList['visiteddate']   = 'icon-folder-move';
+$lang->doc->fastMenuIconList['visitedbyme']   = 'icon-time';
 $lang->doc->fastMenuIconList['openedbyme']    = 'icon-folder-account';
 $lang->doc->fastMenuIconList['collectedbyme'] = 'icon-folder-star';
 

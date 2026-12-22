@@ -62,7 +62,7 @@ $projectSubLibs = $this->doc->getSubLibGroups('project', array_keys($projects));
                 <?php if(isset($allModules[$subLibID])):?>
                 <ul>
                   <?php foreach($allModules[$subLibID] as $module):?>
-                  <li <?php if($this->methodName == 'browse' && $browseType == 'bymodule' && $moduleID == $module->id) echo "class='active'";?>>
+                  <li data-id='<?php echo $module->id;?>' <?php if($this->methodName == 'browse' && $browseType == 'bymodule' && $moduleID == $module->id) echo "class='active'";?>>
                     <?php echo html::a($this->createLink('doc', 'browse', "libID=$subLibID&browseType=byModule&param={$module->id}"), "<i class='icon icon-folder-outline'></i> " . $module->name, '', "class='text-ellipsis' title='{$module->name}'");?>
                   </li>
                   <?php endforeach;?>
@@ -106,7 +106,7 @@ $projectSubLibs = $this->doc->getSubLibGroups('project', array_keys($projects));
                 <?php if(isset($allModules[$subLibID])):?>
                 <ul>
                   <?php foreach($allModules[$subLibID] as $module):?>
-                  <li <?php if($this->methodName == 'browse' && $browseType == 'bymodule' && $moduleID == $module->id) echo "class='active'";?>>
+                  <li data-id='<?php echo $module->id;?>' <?php if($this->methodName == 'browse' && $browseType == 'bymodule' && $moduleID == $module->id) echo "class='active'";?>>
                     <?php echo html::a($this->createLink('doc', 'browse', "libID=$subLibID&browseType=byModule&param={$module->id}"), "<i class='icon icon-folder-outline'></i> " . $module->name, '', "class='text-ellipsis' title='{$module->name}'");?>
                   </li>
                   <?php endforeach;?>
@@ -140,6 +140,11 @@ $projectSubLibs = $this->doc->getSubLibGroups('project', array_keys($projects));
           <?php endforeach;?>
         </ul>
       </li>
+      <?php if(common::hasPriv('doc', 'browseTemplate')):?>
+      <li <?php if($this->methodName == 'browsetemplate') echo "class='active'";?>>
+        <?php echo html::a($this->createLink('doc', 'browseTemplate', "libID=$libID&moduleID=$moduleID"), "<i class='icon icon-file-text-o'></i> " . $lang->doc->browseTemplate, '', "class='text-muted'");?>
+      </li>
+      <?php endif;?>
     </ul>
   </div>
 </div>

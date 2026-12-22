@@ -643,9 +643,11 @@ class gitModel extends model
         {
             foreach($actionFiles as $file)
             {
-                $catLink  = trim(html::a($this->buildURL('cat',  $repoRoot . $file, $log->revision), 'view', '', "class='repolink'"));
-                $diffLink = trim(html::a($this->buildURL('diff', $repoRoot . $file, $log->revision), 'diff', '', "class='repolink'"));
-                $diff .= $action . " " . $file . " $catLink ";
+                $safeAction = htmlspecialchars((string)$action, ENT_QUOTES, 'UTF-8');
+                $safeFile   = htmlspecialchars((string)$file, ENT_QUOTES, 'UTF-8');
+                $catLink    = trim(html::a($this->buildURL('cat',  $repoRoot . $file, $log->revision), 'view', '', "class='repolink'"));
+                $diffLink   = trim(html::a($this->buildURL('diff', $repoRoot . $file, $log->revision), 'diff', '', "class='repolink'"));
+                $diff .= $safeAction . " " . $safeFile . " $catLink ";
                 $diff .= $action == 'M' ? "$diffLink\n" : "\n" ;
             }
         }

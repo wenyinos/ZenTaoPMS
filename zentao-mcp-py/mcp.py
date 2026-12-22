@@ -245,10 +245,11 @@ def zt_tool_result(name, args):
         zt_actor_params(params, args)
         post = {
             'consumed': args.get('consumed', 0),
-            'left': args.get('left', 0),
             'realStarted': str(args['realStarted']) if args.get('realStarted') else date.today().isoformat(),
             'comment': str(args.get('comment', '')),
         }
+        if 'left' in args and args['left'] is not None:
+            post['left'] = args['left']
         return zt_call('startTask', params, post)
 
     if name == 'zentao_finish_task':

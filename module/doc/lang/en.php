@@ -123,12 +123,12 @@ $lang->doc->browseTypeList['list'] = 'List';
 $lang->doc->browseTypeList['grid'] = 'Card';
 
 $lang->doc->fastMenuList['byediteddate']  = 'Last Modified';
-//$lang->doc->fastMenuList['visiteddate']   = 'Recently Visited';
+$lang->doc->fastMenuList['visitedbyme']   = 'Recently Visited';
 $lang->doc->fastMenuList['openedbyme']    = 'My Doc';
 $lang->doc->fastMenuList['collectedbyme'] = 'My Favorite';
 
 $lang->doc->fastMenuIconList['byediteddate']  = 'icon-folder-upload';
-//$lang->doc->fastMenuIconList['visiteddate']   = 'icon-folder-move';
+$lang->doc->fastMenuIconList['visitedbyme']   = 'icon-time';
 $lang->doc->fastMenuIconList['openedbyme']    = 'icon-folder-account';
 $lang->doc->fastMenuIconList['collectedbyme'] = 'icon-folder-star';
 

@@ -15,9 +15,9 @@
   <div class='btn-toolbar pull-left'>
     <form method='get' class='form-inline' id='annualForm'>
       <?php
-      echo html::select('year',    $years, $year,        "class='form-control' onchange='this.form.submit()'");
-      echo html::select('dept',    $depts, $dept,        "class='form-control' onchange='this.form.submit()'");
-      echo html::select('account', $users, $account,     "class='form-control' onchange='this.form.submit()'");
+      echo html::select('year',    $years, $year,        "class='form-control'");
+      echo html::select('dept',    $depts, $dept,        "class='form-control'");
+      echo html::select('account', $users, $account,     "class='form-control'");
       ?>
     </form>
   </div>
@@ -101,4 +101,17 @@ $trendData = array();
 foreach($objectStat as $objectType => $stat) $trendData[] = array_values($stat['monthlyStat']);
 js::set('annualTrendData',   $trendData);
 ?>
+<script>
+$(function()
+{
+    $('#annualForm select').on('change', function()
+    {
+        var year    = $('#year').val() || '';
+        var dept    = $('#dept').val() || '0';
+        var account = this.id === 'dept' ? '' : ($('#account').val() || '');
+        var params  = 'year=' + encodeURIComponent(year) + '&dept=' + encodeURIComponent(dept) + '&account=' + encodeURIComponent(account);
+        location.href = createLink('report', 'annualData', params);
+    });
+});
+</script>
 <?php include '../../common/view/footer.html.php';?>

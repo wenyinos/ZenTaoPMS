@@ -7,11 +7,12 @@
  * @package     errorlog
  */
 ?>
+<?php include '../../common/view/header.lite.html.php';?>
 <div class='modal-dialog'>
   <div class='modal-content'>
-    <form class='modal-form' method='post' target='hiddenwin'>
+    <form class='load-indicator main-form form-ajax modal-form' method='post'>
       <div class='modal-header'>
-        <button type='button' class='close' data-dismiss='modal'><i class='icon icon-close'></i></button>
+        <button type='button' class='close' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><i class='icon icon-close'></i></button>
         <h4 class='modal-title'><?php echo $lang->errorlog->setting;?></h4>
       </div>
       <div class='modal-body'>
@@ -28,8 +29,9 @@
       </div>
       <div class='modal-footer'>
         <?php echo html::submitButton();?>
-        <button type='button' class='btn' data-dismiss='modal'><?php echo $lang->cancel;?></button>
+        <button type='button' class='btn' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><?php echo $lang->cancel;?></button>
       </div>
     </form>
   </div>
 </div>
+<?php include '../../common/view/footer.lite.html.php';?>

@@ -5,14 +5,21 @@ class mcp extends control
     {
         parent::__construct();
         $mcp = $this->loadModel('mcp');
-        if(!$mcp->checkGuard())         die(json_encode(array('code' => 403, 'msg' => 'IP_DENIED')));
-        if(!$mcp->checkToken())         die(json_encode(array('code' => 401, 'msg' => 'INVALID_TOKEN')));
-        if(!$mcp->checkTimestamp())     die(json_encode(array('code' => 401, 'msg' => 'TIMESTAMP_EXPIRED')));
+        if(!$mcp->checkGuard())         $this->jsonOut(array('code' => 403, 'msg' => 'IP_DENIED'));
+        if(!$mcp->checkToken())         $this->jsonOut(array('code' => 401, 'msg' => 'INVALID_TOKEN'));
+        if(!$mcp->checkTimestamp())     $this->jsonOut(array('code' => 401, 'msg' => 'TIMESTAMP_EXPIRED'));
+    }
+
+    private function jsonOut($payload)
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+        die(json_encode($payload, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE));
     }
 
     private function deny($msg)
     {
-        die(json_encode(array('code' => 403, 'msg' => $msg)));
+        $this->jsonOut(array('code' => 403, 'msg' => $msg));
     }
 
     private function daoFail($prefix = '')
@@ -28,7 +35,7 @@ class mcp extends control
 
     private function ok($data = null)
     {
-        die(json_encode(array('code' => 0, 'data' => $data, 'time' => date('Y-m-d H:i:s'))));
+        $this->jsonOut(array('code' => 0, 'data' => $data, 'time' => date('Y-m-d H:i:s')));
     }
 
     private function writeGuard()
@@ -148,13 +155,13 @@ class mcp extends control
         $_POST['assignedTo'] = array($assignedTo);
 
         $taskID = $mcp->createTask($projectID);
-        if(!$taskID) $this->deny('CREATE_FAILED: ' . implode('; ', dao::getError()));
+        if(!$taskID) $this->daoFail('CREATE_FAILED: ');
 
         $this->loadModel('action')->create('task', $taskID, 'Opened', $comment);
 
         /* 子任务：刷新父任务聚合状态（原生单条创建路径无此逻辑，批量创建才有） */
         $parentID = (int)$this->post->parent;
-        if($parentID) $this->loadModel('task')->updateParentStatus($parentID);
+        if($parentID) $this->loadModel('task')->updateParentStatus($taskID);
 
         $mcp->auditLog('createTask', "task#$taskID name=$name");
         $this->ok(array('taskID' => $taskID));
@@ -166,7 +173,14 @@ class mcp extends control
         $mcp    = $this->actor();
         $taskID = $this->requireTaskID($mcp);
 
+        $task = $this->getRow(TABLE_TASK, $taskID, 'id,left,estimate,status,deleted');
+        if(!$task or $task->deleted) $this->deny('TASK_NOT_FOUND');
+
         $this->onlyPost(array('consumed', 'left', 'realStarted', 'comment'));
+        if(!isset($_POST['left']) or $_POST['left'] === '')
+        {
+            $_POST['left'] = ((float)$task->left > 0) ? $task->left : (((float)$task->estimate > 0) ? $task->estimate : $task->left);
+        }
         $changes = $this->loadModel('task')->start($taskID);
         if(dao::isError()) $this->daoFail();
 
@@ -499,7 +513,18 @@ class mcp extends control
         if(empty($project)) $this->deny('PROJECT_NOT_FOUND');
 
         $this->onlyPost(array('name', 'code', 'begin', 'end', 'days', 'type', 'team', 'desc', 'acl', 'whitelist', 'products'));
-        $current = array('name' => $project->name, 'code' => $project->code, 'begin' => $project->begin, 'end' => $project->end);
+        $current = array(
+            'name'      => $project->name,
+            'code'      => $project->code,
+            'begin'     => $project->begin,
+            'end'       => $project->end,
+            'days'      => $project->days,
+            'type'      => $project->type,
+            'team'      => $project->team,
+            'desc'      => $project->desc,
+            'acl'       => $project->acl,
+            'whitelist' => $project->whitelist,
+        );
         foreach($current as $key => $value)
         {
             if(!isset($_POST[$key]) or $_POST[$key] === '') $_POST[$key] = $value;
@@ -646,7 +671,18 @@ class mcp extends control
         if(empty($product)) $this->deny('PRODUCT_NOT_FOUND');
 
         $this->onlyPost(array('name', 'code', 'PO', 'QD', 'RD', 'type', 'line', 'desc', 'acl', 'whitelist'));
-        $current = array('name' => $product->name, 'code' => $product->code);
+        $current = array(
+            'name'      => $product->name,
+            'code'      => $product->code,
+            'PO'        => $product->PO,
+            'QD'        => $product->QD,
+            'RD'        => $product->RD,
+            'type'      => $product->type,
+            'line'      => $product->line,
+            'desc'      => $product->desc,
+            'acl'       => $product->acl,
+            'whitelist' => $product->whitelist,
+        );
         foreach($current as $key => $value)
         {
             if(!isset($_POST[$key]) or $_POST[$key] === '') $_POST[$key] = $value;
@@ -705,8 +741,26 @@ class mcp extends control
         $story      = $storyModel->getById($storyID);
         if(empty($story)) $this->deny('STORY_NOT_FOUND');
 
-        $this->onlyPost(array('title', 'pri', 'estimate', 'module', 'plan', 'stage', 'source', 'sourceNote', 'assignedTo', 'keywords', 'comment'));
-        if(!isset($_POST['title']) or trim((string)$_POST['title']) === '') $_POST['title'] = $story->title;
+        $this->onlyPost(array('title', 'pri', 'estimate', 'module', 'plan', 'stage', 'source', 'sourceNote', 'assignedTo', 'keywords', 'branch', 'product', 'status', 'comment'));
+        $current = array(
+            'title'      => $story->title,
+            'pri'        => $story->pri,
+            'estimate'   => $story->estimate,
+            'module'     => $story->module,
+            'plan'       => $story->plan,
+            'stage'      => $story->stage,
+            'source'     => $story->source,
+            'sourceNote' => $story->sourceNote,
+            'assignedTo' => $story->assignedTo,
+            'keywords'   => $story->keywords,
+            'branch'     => $story->branch,
+            'product'    => $story->product,
+            'status'     => $story->status,
+        );
+        foreach($current as $key => $value)
+        {
+            if(!isset($_POST[$key]) or ($key === 'title' and trim((string)$_POST[$key]) === '')) $_POST[$key] = $value;
+        }
 
         $comment = (string)$this->post->comment;
         unset($_POST['comment']);
@@ -1342,14 +1396,33 @@ class mcp extends control
         if(!$docID) $this->deny('docID required');
 
         $docModel = $this->loadModel('doc');
-        $doc      = $docModel->getByID($docID);
+        $doc      = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq($docID)->andWhere('deleted')->eq('0')->fetch();
         if(empty($doc)) $this->deny('DOC_NOT_FOUND');
 
+        $oldContent = $this->dao->select('*')->from(TABLE_DOCCONTENT)
+            ->where('doc')->eq($docID)->andWhere('version')->eq($doc->version)->fetch();
+
         $this->onlyPost(array('title', 'content', 'contentType', 'type', 'url', 'keywords', 'module', 'acl', 'users', 'groups', 'comment'));
-        if(!isset($_POST['title']) or trim((string)$_POST['title']) === '') $_POST['title'] = $doc->title;
-        if(!isset($_POST['content']) or (string)$_POST['content'] === '')  unset($_POST['content']);
+        $oldContentType = ($oldContent and !empty($oldContent->type)) ? $oldContent->type : 'html';
+        $current = array(
+            'title'       => $doc->title,
+            'content'     => $oldContent ? $oldContent->content : '',
+            'contentType' => $oldContentType,
+            'type'        => $doc->type,
+            'url'         => ($doc->type === 'url' and $oldContent) ? $oldContent->content : '',
+            'keywords'    => $doc->keywords,
+            'module'      => $doc->module,
+            'acl'         => $doc->acl,
+            'users'       => $doc->users,
+            'groups'      => $doc->groups,
+        );
+        foreach($current as $key => $value)
+        {
+            if(!isset($_POST[$key])) $_POST[$key] = $value;
+        }
+        if(trim((string)$_POST['title']) === '') $_POST['title'] = $doc->title;
         $_POST['lib'] = $doc->lib; /* 必带 lib，否则 model 会把 product/project 清空 */
-        $_POST['contentType'] = ((string)$this->post->contentType === 'markdown') ? 'markdown' : 'html';
+        $_POST['contentType'] = ((string)$_POST['contentType'] === 'markdown') ? 'markdown' : 'html';
         if(is_array($this->post->users))  $_POST['users']  = join(',', $this->post->users);
         if(is_array($this->post->groups)) $_POST['groups'] = join(',', $this->post->groups);
 

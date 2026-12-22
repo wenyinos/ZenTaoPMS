@@ -8,6 +8,7 @@
  */
 ?>
 <?php include '../../common/view/header.lite.html.php';?>
+<?php include '../../common/view/chosen.html.php';?>
 <?php include '../../common/view/ueditor.html.php';?>
 <div id='mainContent' class='main-content'>
   <div class='main-header'>
@@ -34,7 +35,7 @@
       <tr>
         <td colspan='2' class='text-center form-actions'>
           <?php echo html::submitButton();?>
-          <button type='button' class='btn btn-default' data-dismiss='modal'><?php echo $lang->cancel;?></button>
+          <button type='button' class='btn btn-default' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><?php echo $lang->cancel;?></button>
         </td>
       </tr>
     </table>

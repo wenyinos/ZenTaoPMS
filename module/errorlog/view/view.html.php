@@ -7,10 +7,11 @@
  * @package     errorlog
  */
 ?>
+<?php include '../../common/view/header.lite.html.php';?>
 <div class='modal-dialog'>
   <div class='modal-content'>
     <div class='modal-header'>
-      <button type='button' class='close' data-dismiss='modal'><i class='icon icon-close'></i></button>
+      <button type='button' class='close' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><i class='icon icon-close'></i></button>
       <h4 class='modal-title'><?php echo $lang->errorlog->view;?></h4>
     </div>
     <div class='modal-body'>
@@ -55,3 +56,4 @@
     </div>
   </div>
 </div>
+<?php include '../../common/view/footer.lite.html.php';?>

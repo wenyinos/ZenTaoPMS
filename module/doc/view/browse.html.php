@@ -39,6 +39,9 @@ var browseType = '<?php echo $browseType;?>';
           <?php echo $title;?>
         </div>
         <nav class="panel-actions btn-toolbar">
+          <?php if(common::hasPriv('doc', 'browseTemplate')) echo html::a(inlink('browseTemplate', "libID=$libID&moduleID=$moduleID"), "<i class='icon icon-file-text-o'></i> " . $lang->doc->browseTemplate, '', "class='btn btn-link'");?>
+          <?php if($libID and common::hasPriv('doc', 'sortCatalog')) echo html::a('javascript:setSortMode("catalog")', "<i class='icon icon-sort'></i> " . $lang->doc->sortCatalog, '', "class='btn btn-link'");?>
+          <?php if($libID and common::hasPriv('doc', 'sortDoc')) echo html::a('javascript:setSortMode("doc")', "<i class='icon icon-sort'></i> " . $lang->doc->sortDoc, '', "class='btn btn-link'");?>
           <div class="btn-group">
             <?php echo html::a('javascript:setBrowseType("bylist")', "<i class='icon icon-bars'></i>", '', "title='{$lang->doc->browseTypeList['list']}' class='btn btn-icon text-primary'");?>
             <?php echo html::a('javascript:setBrowseType("bygrid")', "<i class='icon icon-cards-view'></i>", '', "title='{$lang->doc->browseTypeList['grid']}' class='btn btn-icon'");?>
@@ -58,6 +61,8 @@ var browseType = '<?php echo $browseType;?>';
           <span class="text-muted"><?php echo $lang->doc->noSearchedDoc;?></span>
           <?php elseif($browseType == 'byediteddate'):?>
           <span class="text-muted"><?php echo $lang->doc->noEditedDoc;?></span>
+          <?php elseif($browseType == 'visitedbyme'):?>
+          <span class="text-muted"><?php echo $lang->doc->noDoc;?></span>
           <?php elseif($browseType == 'openedbyme'):?>
           <span class="text-muted"><?php echo $lang->doc->noOpenedDoc;?></span>
           <?php elseif($browseType == 'collectedbyme'):?>
@@ -67,7 +72,7 @@ var browseType = '<?php echo $browseType;?>';
       </div>
       <?php else:?>
       <div class="panel-body has-table">
-        <table class="table table-borderless table-hover table-files">
+        <table class="table table-borderless table-hover table-files" id="docList">
           <thead>
             <tr>
               <th class="c-name"><?php echo $lang->doc->title;?></th>

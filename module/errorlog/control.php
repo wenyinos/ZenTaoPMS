@@ -25,9 +25,22 @@ class errorlog extends control
     {
         if(!in_array($type, array('all', 'fatal', 'warning'))) $type = 'all';
 
-        /* 排序字段白名单：raw 查询里的 orderBy 不能直接拼请求参数。 */
-        if(!preg_match('/^[a-zA-Z0-9_]+_(asc|desc)$/', (string)$orderBy)) $orderBy = 'id_desc';
-        $orderBy = 't1.' . $orderBy;
+        $orderMap = array(
+            'id'          => 't1.id',
+            'level'       => 't2.level',
+            'account'     => 't1.account',
+            'createdDate' => 't1.createdDate',
+        );
+        $rawOrder = (string)$orderBy;
+        if(strpos($rawOrder, 't1.') === 0 or strpos($rawOrder, 't2.') === 0) $rawOrder = substr($rawOrder, 3);
+        $orderField = 'id';
+        $orderDir   = 'desc';
+        if(preg_match('/^([a-zA-Z0-9_]+)_(asc|desc)$/', $rawOrder, $match) and isset($orderMap[$match[1]]))
+        {
+            $orderField = $match[1];
+            $orderDir   = $match[2];
+        }
+        $sqlOrderBy = $orderMap[$orderField] . '_' . $orderDir;
 
         $this->app->loadClass('pager', true);
         $pager = new pager($recTotal, $recPerPage, $pageID);
@@ -40,7 +53,7 @@ class errorlog extends control
             $query  = 't2.level IN (' . implode(',', $levels) . ')';
         }
 
-        $logList = $this->errorlog->getList($query, $orderBy, $pager);
+        $logList = $this->errorlog->getList($query, $sqlOrderBy, $pager);
         foreach($logList as $log)
         {
             $log->levelName = isset($this->lang->errorlog->levelList[$log->level]) ? $this->lang->errorlog->levelList[$log->level] : $log->level;
@@ -50,7 +63,7 @@ class errorlog extends control
         $this->view->title    = $this->lang->errorlog->common . $this->lang->colon . $this->lang->errorlog->browse;
         $this->view->logList  = $logList;
         $this->view->pager    = $pager;
-        $this->view->orderBy  = $orderBy == 't1.id_desc' ? 'id_desc' : $orderBy;
+        $this->view->orderBy  = $orderField . '_' . $orderDir;
         $this->view->type     = $type;
         $this->view->saveDays = $this->config->errorlog->saveDays;
         $this->display();

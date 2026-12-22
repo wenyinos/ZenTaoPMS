@@ -1173,8 +1173,9 @@ class baseCSS
         $mark = '?';
         if(strpos($url, '?') !== false) $mark = '&';
 
-        if(!empty($attrib)) $attrib = ' ' . $attrib;
-        echo "<link rel='stylesheet' href='$url{$mark}v={$config->version}' type='text/css' media='screen'{$attrib} />\n";
+        $media = (stripos($attrib, 'media=') === false) ? " media='screen'" : '';
+        if(!empty($attrib)) $attrib = ' ' . ltrim($attrib);
+        echo "<link rel='stylesheet' href='$url{$mark}v={$config->version}' type='text/css'{$media}{$attrib} />\n";
     }
 
     /**

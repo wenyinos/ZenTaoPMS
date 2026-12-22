@@ -6,4 +6,4 @@ define('WENYIN_MOBILE_CSS_LOADED', true);
 /* 带文件指纹：样式修订后无需改版本号即可刷新浏览器缓存（与 compat.css 同机制） */
 $mobileCssFile = $this->app->getWwwRoot() . 'theme/mobile.css';
 $mobileCssTs   = file_exists($mobileCssFile) ? filemtime($mobileCssFile) : 0;
-css::import($themeRoot . 'mobile.css?t=' . $mobileCssTs);
+css::import($themeRoot . 'mobile.css?t=' . $mobileCssTs, "media='screen and (max-width: 1279px)'");

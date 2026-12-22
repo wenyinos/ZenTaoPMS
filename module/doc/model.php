@@ -57,7 +57,7 @@ class docModel extends model
             $selectHtml .= "<ul class='dropdown-menu'>";
             foreach($this->lang->doc->fastMenuList as $key => $fastMenu)
             {
-                $link = helper::createLink('doc', 'browse', "libID=0&browseTyp={$key}");
+                $link = helper::createLink('doc', 'browse', "libID=0&browseType={$key}");
                 $selectHtml .= '<li>' . html::a($link, "<i class='icon {$this->lang->doc->fastMenuIconList[$key]}'></i> {$fastMenu}") . '</li>';
             }
             $selectHtml .= "<li class='divider'></li>";

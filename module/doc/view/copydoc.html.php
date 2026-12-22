@@ -7,14 +7,16 @@
  * @package     doc
  */
 ?>
+<?php include '../../common/view/header.lite.html.php';?>
+<?php include '../../common/view/chosen.html.php';?>
 <div class='modal-dialog'>
   <div class='modal-content'>
-    <div class='modal-header'>
-      <button type='button' class='close' data-dismiss='modal'><span aria-hidden='true'>×</span><span class='sr-only'>X</span></button>
-      <h4 class='modal-title'><?php echo $lang->doc->copyDoc;?></h4>
-    </div>
-    <div class='modal-body'>
-      <form method='post' target='hiddenwin' id='copyDocForm'>
+    <form class='load-indicator main-form form-ajax' method='post' id='copyDocForm'>
+      <div class='modal-header'>
+        <button type='button' class='close' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><span aria-hidden='true'>×</span><span class='sr-only'>X</span></button>
+        <h4 class='modal-title'><?php echo $lang->doc->copyDoc;?></h4>
+      </div>
+      <div class='modal-body'>
         <table class='table table-form'>
           <tr>
             <th class='w-90px'><?php echo $lang->doc->lib;?></th>
@@ -28,12 +30,12 @@
             <td colspan='2'><span class='text-muted'><?php echo $lang->doc->copyTip;?></span></td>
           </tr>
         </table>
-      </form>
-    </div>
-    <div class='modal-footer'>
-      <?php echo html::submitButton('', 'btn btn-primary', 'btn btn-primary', "form='copyDocForm'");?>
-      <button type='button' class='btn btn-default' data-dismiss='modal'><?php echo $lang->cancel;?></button>
-    </div>
+      </div>
+      <div class='modal-footer'>
+        <?php echo html::submitButton('', '', 'btn btn-primary');?>
+        <button type='button' class='btn btn-default' data-dismiss='modal' onclick='if(window.parent && window.parent.$.closeModal) window.parent.$.closeModal();'><?php echo $lang->cancel;?></button>
+      </div>
+    </form>
   </div>
 </div>
 <script>
@@ -50,3 +52,4 @@ $(function()
     loadModules($('#copyDocForm select[name=lib]').val());
 });
 </script>
+<?php include '../../common/view/footer.lite.html.php';?>

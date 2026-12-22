@@ -60,7 +60,7 @@
           <td class='text-left'><span class='text-muted'><?php echo htmlspecialchars((string)$log->module);?></span>::<?php echo htmlspecialchars((string)$log->method);?></td>
           <td class='text-left'>
             <a href='javascript:;' class='iframe text-ellipsis' data-url='<?php echo inlink('view', "id={$log->id}");?>' title='<?php echo htmlspecialchars((string)$log->message);?>'>
-              <?php echo helper::substr(strip_tags((string)$log->message), 0, 80);?>
+              <?php echo htmlspecialchars(helper::substr(strip_tags((string)$log->message), 80, '...'), ENT_QUOTES, 'UTF-8');?>
             </a>
           </td>
           <td><?php echo $log->account == '' ? '<span class="text-muted">guest</span>' : htmlspecialchars((string)$log->account);?></td>
@@ -68,7 +68,7 @@
           <td class='c-actions'>
             <?php
             echo html::a(inlink('view', "id={$log->id}"), "<i class='icon-search icon-sm'></i>", '', "class='btn btn-icon iframe' title='{$lang->errorlog->view}' data-width='900'");
-            echo html::a(inlink('delete', "id={$log->id}"), "<i class='icon-trash icon-sm'></i>", 'hiddenwin', "class='btn btn-icon' title='{$lang->delete}'");
+            echo "<a href='javascript:;' class='btn btn-icon delete-errorlog' data-url='" . htmlspecialchars(inlink('delete', "id={$log->id}"), ENT_QUOTES, 'UTF-8') . "' title='" . htmlspecialchars($lang->delete, ENT_QUOTES, 'UTF-8') . "'><i class='icon-trash icon-sm'></i></a>";
             ?>
           </td>
         </tr>
@@ -96,8 +96,20 @@ $(function()
     $('#errorlogList .check-all').on('click', function()
     {
         var checked = $(this).hasClass('checked') ? false : true;
+        $(this).toggleClass('checked', checked);
         $('#errorlogList tbody input[name="idList[]"]').prop('checked', checked);
         $('#errorlogList tbody .checkbox-primary').toggleClass('checked', checked);
+    });
+
+    /* 单条删除（Ajax）。 */
+    $('#errorlogList').on('click', '.delete-errorlog', function()
+    {
+        if(!confirm(errorlogConfirmDelete)) return;
+        $.getJSON($(this).data('url'), function(data)
+        {
+            if(data && data.result == 'success') location.reload();
+            else $.zui.messager.danger(data && data.message ? data.message : 'fail');
+        });
     });
 
     /* 批量删除。 */

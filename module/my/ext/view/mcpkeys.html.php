@@ -9,22 +9,23 @@
 </div>
 <div class='container mw-800px'>
   <?php if(!empty($error)):?>
-  <div class='alert alert-danger'><?php echo $error;?></div>
+  <div class='alert alert-danger'><?php echo htmlspecialchars((string)$error, ENT_QUOTES, 'UTF-8');?></div>
   <?php endif;?>
-  <div class='alert alert-info'><?php printf($lang->my->mcpIntro, $account);?></div>
+  <div class='alert alert-info'><?php printf($lang->my->mcpIntro, htmlspecialchars((string)$account, ENT_QUOTES, 'UTF-8'));?></div>
   <form class='form-condensed' method='post'>
     <input type='hidden' name='generate' value='1' />
+    <input type='hidden' name='csrfToken' value='<?php echo htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8');?>' />
     <table class='table table-form'>
       <tr>
         <th class='text-right w-120px'><?php echo $lang->my->mcpClientTitle;?></th>
         <td>
-          <a href='<?php echo $clientDownloadUrl;?>' target='_blank' class='btn'><i class='icon-download-alt'></i> <?php echo $lang->my->mcpClientDownload;?></a>
+          <a href='<?php echo htmlspecialchars((string)$clientDownloadUrl, ENT_QUOTES, 'UTF-8');?>' target='_blank' rel='noopener noreferrer' class='btn'><i class='icon-download-alt'></i> <?php echo $lang->my->mcpClientDownload;?></a>
           <div class='text-muted'><?php echo $lang->my->mcpClientHint;?></div>
         </td>
       </tr>
       <tr>
         <th class='text-right w-120px'><?php echo $lang->my->mcpAccount;?></th>
-        <td><?php echo $account;?>&nbsp;<span class='text-muted'>(<?php echo $realname;?>)</span></td>
+        <td><?php echo htmlspecialchars((string)$account, ENT_QUOTES, 'UTF-8');?>&nbsp;<span class='text-muted'>(<?php echo htmlspecialchars((string)$realname, ENT_QUOTES, 'UTF-8');?>)</span></td>
       </tr>
       <tr>
         <th class='text-right'><?php echo $lang->my->mcpSecret;?></th>
