@@ -58,10 +58,12 @@ while(true)
 /* Parse cron file. */
 function parseCron($path)
 {
+    $crons = array();
+    if(!is_dir($path)) return $crons;
     chdir($path);
 
-    $crons = array();
     $files = glob('*');
+    if(!is_array($files)) return $crons;
     foreach($files as $file)
     {
         $rows = file($file);

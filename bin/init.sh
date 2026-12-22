@@ -1,103 +1,98 @@
 #!/bin/bash
 # usage: ./init.sh /usr/bin/php http://localhost
+set -euo pipefail
 
-phpcli=$1
-pmsRoot=$2
-basePath=$(cd "$(dirname "$0")"; pwd)
-if [ ! -n "$1" ]; then
+phpcli="${1:-}"
+pmsRoot="${2:-}"
+basePath="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "$phpcli" ]; then
   while :; do
     echo "Please input your php path:(example: /usr/bin/php)"
-    read phpcli 
-    if [ ! -f $phpcli ]; then 
-      echo "php path is error";
-    elif [ "$phpcli"x != ""x ]; then
-      break;
+    read -r phpcli
+    if [ ! -f "$phpcli" ]; then
+      echo "php path is error"
+    else
+      break
     fi
   done
-fi 
-if [ ! -n "$2" ]; then
+fi
+if [ -z "$pmsRoot" ]; then
   while :; do
     echo "Please input zentao url:(example: http://localhost:88/zentao or http://localhost)"
-    read pmsRoot 
+    read -r pmsRoot
     if [ -z "$pmsRoot" ]; then
-      echo "zentao url is error"; 
+      echo "zentao url is error"
     else
-      break;
+      break
     fi
   done
-fi 
-
-pmsRoot=`echo "$pmsRoot" | sed 's/[/]$//g'`
-cat $basePath/../config/my.php |awk '$1!~/^\/\//&& $1~/\$config\->requestType/{requestType = $0} END{print requestType}'| grep -c 'PATH_INFO' > ./init.tmp
-if [ "`cat ./init.tmp`" != 0 ];then
-  requestType='PATH_INFO';
-else
-  requestType='GET';
 fi
-rm ./init.tmp
+
+pmsRoot="${pmsRoot%/}"
+if awk '$1!~/^\/\// && $1~/\$config->requestType/{rt=$0} END{print rt}' "$basePath/../config/my.php" | grep -q 'PATH_INFO'; then
+  requestType='PATH_INFO'
+else
+  requestType='GET'
+fi
+
+phpQuoted="$(printf '%q' "$phpcli")"
+cliQuoted="$(printf '%q' "$basePath/ztcli")"
 
 # ztcli
-ztcli="$phpcli $basePath/ztcli \$*"
-echo $ztcli > $basePath/ztcli.sh
+printf '%s %s "$@"\n' "$phpQuoted" "$cliQuoted" > "$basePath/ztcli.sh"
 echo "ztcli.sh ok"
 
 # backup database
-if [ $requestType == 'PATH_INFO' ]; then
-  backup="$phpcli $basePath/ztcli '$pmsRoot/backup-backup.html'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/backup-backup.html" > "$basePath/backup.sh"
 else
-  backup="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=backup&f=backup'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=backup&f=backup" > "$basePath/backup.sh"
 fi
-echo $backup > $basePath/backup.sh
 echo "backup.sh ok"
 
 # computeburn
-if [ $requestType == 'PATH_INFO' ]; then
-  computeburn="$phpcli $basePath/ztcli '$pmsRoot/project-computeburn'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/project-computeburn" > "$basePath/computeburn.sh"
 else
-  computeburn="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=project&f=computeburn'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=project&f=computeburn" > "$basePath/computeburn.sh"
 fi
-echo $computeburn > $basePath/computeburn.sh
 echo "computeburn.sh ok"
 
 # daily remind
-if [ $requestType == 'PATH_INFO' ]; then
-  checkdb="$phpcli $basePath/ztcli '$pmsRoot/report-remind'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/report-remind" > "$basePath/dailyreminder.sh"
 else
-  checkdb="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=report&f=remind'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=report&f=remind" > "$basePath/dailyreminder.sh"
 fi
-echo $checkdb > $basePath/dailyreminder.sh
 echo "dailyreminder.sh ok"
 
 # check database
-if [ $requestType == 'PATH_INFO' ]; then
-  checkdb="$phpcli $basePath/ztcli '$pmsRoot/admin-checkdb'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/admin-checkdb" > "$basePath/checkdb.sh"
 else
-  checkdb="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=admin&f=checkdb'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=admin&f=checkdb" > "$basePath/checkdb.sh"
 fi
-echo $checkdb > $basePath/checkdb.sh
 echo "checkdb.sh ok"
 
 # syncsvn.
-if [ $requestType == 'PATH_INFO' ]; then
-  syncsvn="$phpcli $basePath/ztcli '$pmsRoot/svn-run'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/svn-run" > "$basePath/syncsvn.sh"
 else
-  syncsvn="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=svn&f=run'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=svn&f=run" > "$basePath/syncsvn.sh"
 fi
-echo $syncsvn > $basePath/syncsvn.sh
 echo "syncsvn.sh ok"
 
 # syncgit.
-if [ $requestType == 'PATH_INFO' ]; then
-  syncgit="$phpcli $basePath/ztcli '$pmsRoot/git-run'";
+if [ "$requestType" = 'PATH_INFO' ]; then
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/git-run" > "$basePath/syncgit.sh"
 else
-  syncgit="$phpcli $basePath/ztcli '$pmsRoot/index.php?m=git&f=run'";
+  printf '%s %s %q\n' "$phpQuoted" "$cliQuoted" "$pmsRoot/index.php?m=git&f=run" > "$basePath/syncgit.sh"
 fi
-echo $syncgit > $basePath/syncgit.sh
 echo "syncgit.sh ok"
 
 # cron
-if [ ! -d "$basePath/cron" ]; then 
-  mkdir $basePath/cron
+if [ ! -d "$basePath/cron" ]; then
+  mkdir -p "$basePath/cron"
 fi
 echo "# system cron." > $basePath/cron/sys.cron
 echo "#min   hour day month week  command." >> $basePath/cron/sys.cron

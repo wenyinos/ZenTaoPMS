@@ -19,7 +19,7 @@ $config->pivot->multipleMappingFields = array('testcase-stage');
 /* 只支持 mysql（本仓没有 DuckDB 那条线）。 */
 $config->pivot->drivers = array('mysql');
 
-/* 5 张内置透视表：按 code 幂等 upsert，数字口径对齐 report 模块的 5 张静态报表。
+/* 7 张内置透视表：按 code 幂等 upsert，其中前 5 张数字口径对齐 report 模块的 5 张静态报表。
    字段说明：
    - sql      取数 SQL，列名即 field 键
    - fields   列类型：object 型可把 id 渲染成名称；user 型翻译成真实姓名；number 型参与汇总

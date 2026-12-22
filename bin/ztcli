@@ -11,7 +11,7 @@
  * @version     $Id$
  * @link        http://www.zentao.net
  */
-error_reporting(E_ALL ^ E_NOTICE ^ E_STRICT);
+error_reporting(E_ALL & ~E_NOTICE);
 define('IN_SHELL', true);
 
 /* Judge the args. */
@@ -19,6 +19,11 @@ if($argc != 2) die('Usage: ' . basename(__FILE__) . " <request>\n");
 
 /* Parse the request into params. */
 $request = parse_url(trim($argv[1]));
+if($request === false or empty($request['host']) or empty($request['path']))
+{
+    fwrite(STDERR, "Invalid request URL: {$argv[1]}\n");
+    exit(1);
+}
 $_SERVER['HTTP_HOST']   = $request['host'];
 $_SERVER['SCRIPT_NAME'] = $request['path'];
 
@@ -58,12 +63,18 @@ if($config->requestType == 'PATH_INFO')
     }
 
     $_SERVER['REQUEST_URI'] = $_SERVER['PATH_INFO'];
+    if(!empty($request['query']))
+    {
+        parse_str($request['query'], $_GET);
+        $_SERVER['QUERY_STRING'] = $request['query'];
+    }
 }
 else
 {
-    parse_str($request['query'], $_GET);
-    $_SERVER['SCRIPT_NAME'] = $request['path'];
-    $_SERVER['REQUEST_URI'] = isset($request['query']) ? $request['query'] : '';
+    if(!empty($request['query'])) parse_str($request['query'], $_GET);
+    $_SERVER['SCRIPT_NAME']  = $request['path'];
+    $_SERVER['REQUEST_URI']  = isset($request['query']) ? $request['query'] : '';
+    $_SERVER['QUERY_STRING'] = isset($request['query']) ? $request['query'] : '';
 }
 
 $app->parseRequest();
