@@ -1,8 +1,8 @@
-# WenYinOS ZenTaoPMS 9.10.7
+# WenYinOS ZenTaoPMS 9.11.0
 
 English | [简体中文](README.zh-CN.md)
 
-> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.10.7` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports (see below).
+> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.11.0` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization (see below).
 >
 > **Maintenance status (2026-10-27)**: 9.10.x has been merged into `main` and is now the maintained line; `9.9.x` is end-of-life and no longer receives fixes. Historical versions remain available as tags/releases.
 
@@ -22,6 +22,15 @@ Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **
 - QA management: bugs, test cases, test tasks
 - Document and knowledge management
 - User, organization, and daily collaboration support
+
+## What's New (9.10.7 → 9.11.0)
+
+> This release delivers **comprehensive security hardening, PHP 8.5 compatibility, InnoDB/utf8mb4 database modernization, and the MCP v2 HMAC-SHA256 protocol**. Includes idempotent DDL migrations (back up the database before upgrading). Full details: [doc/release-notes/9.11.0.md](doc/release-notes/9.11.0.md).
+
+- **MCP v2 HMAC-SHA256 & RBAC/ACL**: fixed double `parse_str` auth bypass; enforced v2 header signing with atomic nonce replay protection; added RBAC, doc ACL, state-machine guards and POST-only soft deletes across all 68 endpoints; client upgraded to `0.7.0` with stdlib `unittest` suite.
+- **SSO & Core Security**: `!SSO!` sentinel, disabled `identifyByCookie`, `wyauthLocalLogout`, `session_regenerate_id(true)`, blocked GET `zentaosid`; disabled legacy `api`/`editor`, hardened `file`/`doc`/`block`/`ajax*`/`todo` ACL, command/SQLi/XSS/SSRF/CSV/path validation; removed tracked uploads, `ok.txt`, `ioncube.php`, and legacy ext demos.
+- **PHP 8.5, Assets & CI**: fixed `PclZip`/`baseDAO`/`language`/`Pdo\Mysql`/`zfile`; added zero-dep `bin/build-assets.php` to deduplicate theme bundles into `theme/default/{theme}.css` (~1.38MB saved) and patched jQuery 1.9.1; added `.github/workflows/ci.yml`.
+- **Database Governance**: idempotent migration to `InnoDB` + `utf8mb4`, composite PKs on 6 legacy tables, `zt_user.password VARCHAR(255)`, composite indexes, revoked non-admin `api/getModel`, registered missing `resource.php` entries, and range-indexed annual report queries.
 
 ## What's New (9.10.6 → 9.10.7)
 
@@ -53,7 +62,7 @@ Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **
 - **Story track matrix**: a project story page listing each story's iterations and linked tasks/bugs/cases (folded at 3+), plus batch review (with reject reasons), batch assign and batch change-plan on the story list.
 - **CSV import/export** for tasks, bugs and stories: download template → import → preview with per-row error reasons → only valid rows are written, with a success/failure summary. UTF-8 exports now carry a BOM (no more mojibake in Excel) and attachment columns emit a plain "title + URL".
 - **Docs/knowledge base**: drag-to-sort for both categories and documents, move/copy a document, a "recently visited" list, and **document templates** (category tree, template CRUD, "create document from this template").
-- **Pivot tables (read-only)**: five built-ins (bug assign / bug create / project deviation / product summary / staff workload) rendered with rowspan and two-level headers; the legacy report pages remain available.
+- **Pivot tables (read-only)**: seven built-ins (including bug assign / bug create / project deviation / product summary / staff workload) rendered with rowspan and two-level headers; the legacy report pages remain available.
 
 ### Fixes
 - Case import and case-library import **could not read UTF-8 files with a BOM**; both now go through the shared CSV layer (BOM stripping, encoding detection, exact + loose column matching), which also removes a latent column-misalignment bug when column order differs.

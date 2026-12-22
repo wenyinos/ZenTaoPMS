@@ -53,7 +53,7 @@ class upgrade extends control
     {
         $this->upgrade->checkSource();
 
-        if(empty($fromVersion)) $fromVersion = $this->config->installedVersion;
+        if(empty($fromVersion)) $fromVersion = isset($this->config->installedVersion) ? $this->config->installedVersion : $this->loadModel('setting')->getVersion();
         $fromVersion = strtolower(str_replace(array(' ', '.'), array('', '_'), $fromVersion));
 
         $this->upgrade->execute($fromVersion);

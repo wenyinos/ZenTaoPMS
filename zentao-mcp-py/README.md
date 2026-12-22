@@ -2,10 +2,10 @@
 
 让 AI agent 从 git 提交记录自动维护禅道项目管理的 MCP 客户端（Python 版）。
 
-- **单文件、零第三方依赖**：仅 Python 标准库 + 本机 `git`，不要求 PHP / npm / pip 安装任何包
-- **薄客户端**：仅保留 stdio MCP 协议壳、本地 `git log` 执行、本机身份配置（禅道账号与 git 作者映射）与签名 HTTP（双层 MD5）；同步点状态、提交格式组装等逻辑在禅道服务端（`module/mcp/`）
-- **真 API token 鉴权**：双层 MD5 签名 + 时效校验（±300 秒），不经用户账号体系，无需用户名密码
-- **个人密钥（唯一方式）**：每个账号在禅道「我的地盘 → MCP密钥」页面自助生成专属密钥（每人一把、互不相同）。读写都必须用它签名——无法冒用他人账号，管理员无需手动分发
+- **单文件、零第三方依赖**：仅 Python 标准库 + 本机 `git`，不要求 PHP / npm / pip 安装任何包（当前版本 `0.7.0`，附标准库单元测试 `python3 -m unittest discover -s tests`）
+- **薄客户端**：仅保留 stdio MCP 协议壳、本地 `git log` 执行、本机身份配置（禅道账号与 git 作者映射）与 **v2 HMAC-SHA256** 签名 HTTP 请求；同步点状态、提交格式组装等逻辑在禅道服务端（`module/mcp/`）
+- **v2 签名与防重放**：通过 `X-Mcp-Version: 2`、`X-Mcp-Account`、`X-Mcp-Timestamp`、`X-Mcp-Nonce`、`X-Mcp-Signature` 覆盖 `METHOD + endpoint + canonical_query + sha256(body) + ts + nonce`（±300 秒），不经用户账号体系，无需用户名密码；删除/解绑端点强制 `POST`。旧版 v1 双 MD5 默认禁用，仅可在服务端 `module/mcp/.env` 临时设置 `MCP_ALLOW_V1=1` 过渡
+- **个人密钥（唯一方式）**：每个账号在禅道「我的地盘 → MCP密钥」页面自助生成专属密钥（每人一把、互不相同），服务端按账号执行 68 端点 RBAC 与文档 ACL 校验；删除账号时自动吊销对应个人密钥
 
 ## 依赖
 
