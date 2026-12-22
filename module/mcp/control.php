@@ -5,21 +5,159 @@ class mcp extends control
     {
         parent::__construct();
         $mcp = $this->loadModel('mcp');
-        if(!$mcp->checkGuard())         $this->jsonOut(array('code' => 403, 'msg' => 'IP_DENIED'));
-        if(!$mcp->checkToken())         $this->jsonOut(array('code' => 401, 'msg' => 'INVALID_TOKEN'));
-        if(!$mcp->checkTimestamp())     $this->jsonOut(array('code' => 401, 'msg' => 'TIMESTAMP_EXPIRED'));
+        $method = strtolower((string)$this->app->getMethodName());
+        if(!$mcp->checkGuard())
+        {
+            $mcp->auditLog('DENY_IP', "method=$method");
+            $this->jsonOut(array('code' => 403, 'msg' => 'IP_DENIED'), 403);
+        }
+        if(!$mcp->checkTimestamp())
+        {
+            $mcp->auditLog('DENY_TS', "method=$method");
+            $this->jsonOut(array('code' => 401, 'msg' => 'TIMESTAMP_EXPIRED'), 401);
+        }
+        if(!$mcp->checkToken())
+        {
+            $mcp->auditLog('DENY_TOKEN', "method=$method");
+            $this->jsonOut(array('code' => 401, 'msg' => 'INVALID_TOKEN'), 401);
+        }
+        if(!$mcp->setActor($mcp->authAccount))
+        {
+            $mcp->auditLog('DENY_ACCOUNT', "method=$method");
+            $this->jsonOut(array('code' => 401, 'msg' => 'ACCOUNT_INVALID'), 401);
+        }
+
+        // 破坏性/删除类端点强制 POST
+        $postOnlyMethods = array('deletetask', 'deletebug', 'deletestory', 'deletetestcase', 'deletedoc', 'deleteeffort', 'unlinkprojectstory');
+        if(in_array($method, $postOnlyMethods, true) and strtoupper((string)$_SERVER['REQUEST_METHOD']) !== 'POST')
+        {
+            $mcp->auditLog('DENY_METHOD', "method=$method");
+            $this->jsonOut(array('code' => 405, 'msg' => 'METHOD_NOT_ALLOWED: use POST'), 405);
+        }
+
+        // 68 端点集中 RBAC 权限校验
+        $this->checkEndpointPriv($mcp, $method);
     }
 
-    private function jsonOut($payload)
+    private function jsonOut($payload, $httpStatus = 200)
     {
+        if($httpStatus !== 200) http_response_code((int)$httpStatus);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
         die(json_encode($payload, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE));
     }
 
-    private function deny($msg)
+    private function deny($msg, $httpStatus = 403)
     {
-        $this->jsonOut(array('code' => 403, 'msg' => $msg));
+        $this->jsonOut(array('code' => (int)$httpStatus, 'msg' => $msg), (int)$httpStatus);
+    }
+
+    private function checkEndpointPriv($mcp, $method)
+    {
+        if($method === 'ping') return;
+        if($method === 'listusers')
+        {
+            if(empty($this->app->user->account) or $this->app->user->account === 'guest') $this->deny('PERMISSION_DENIED', 403);
+            $mcp->auditLog('READ:' . $method);
+            return;
+        }
+        if($method === 'getsyncstate' or $method === 'synccommits')
+        {
+            if(!common::hasPriv('git', 'apiSync') and !common::hasPriv('task', 'edit'))
+            {
+                $mcp->auditLog('DENY_PRIV', "method=$method");
+                $this->deny('PERMISSION_DENIED: git/apiSync or task/edit required', 403);
+            }
+            if($method === 'getsyncstate') $mcp->auditLog('READ:' . $method);
+            return;
+        }
+
+        $map = array(
+            'gettask' => array('task', 'view'),
+            'listtasks' => array('project', 'task'),
+            'searchtasks' => array('project', 'task'),
+            'gettaskhistory' => array('task', 'view'),
+            'gettaskestimates' => array('task', 'view'),
+            'effortreport' => array('task', 'view'),
+            'createtask' => array('task', 'create'),
+            'starttask' => array('task', 'start'),
+            'finishtask' => array('task', 'finish'),
+            'recordeffort' => array('task', 'recordEstimate'),
+            'addcomment' => array('action', 'comment'),
+            'assigntask' => array('task', 'assignTo'),
+            'flowtask' => array('task', 'edit'),
+            'getstory' => array('story', 'view'),
+            'liststories' => array('product', 'browse'),
+            'getbug' => array('bug', 'view'),
+            'listbugs' => array('bug', 'browse'),
+            'createbug' => array('bug', 'create'),
+            'resolvebug' => array('bug', 'resolve'),
+            'closebug' => array('bug', 'close'),
+            'listprojects' => array('project', 'browse'),
+            'listproducts' => array('product', 'browse'),
+            'getproject' => array('project', 'view'),
+            'createproject' => array('project', 'create'),
+            'updateproject' => array('project', 'edit'),
+            'projectflow' => array('project', 'edit'),
+            'manageteam' => array('project', 'manageMembers'),
+            'createproduct' => array('product', 'create'),
+            'updateproduct' => array('product', 'edit'),
+            'createstory' => array('story', 'create'),
+            'updatestory' => array('story', 'edit'),
+            'changestory' => array('story', 'change'),
+            'storyflow' => array('story', 'edit'),
+            'updatetask' => array('task', 'edit'),
+            'updatebug' => array('bug', 'edit'),
+            'activatebug' => array('bug', 'activate'),
+            'assignbug' => array('bug', 'assignTo'),
+            'deleteeffort' => array('task', 'deleteEstimate'),
+            'deletetask' => array('task', 'delete'),
+            'deletebug' => array('bug', 'delete'),
+            'deletestory' => array('story', 'delete'),
+            'deletetestcase' => array('testcase', 'delete'),
+            'deletedoc' => array('doc', 'delete'),
+            'createrelease' => array('release', 'create'),
+            'createtesttask' => array('testtask', 'create'),
+            'testtaskflow' => array('testtask', 'edit'),
+            'createtestcase' => array('testcase', 'create'),
+            'updatetestcase' => array('testcase', 'edit'),
+            'createdoc' => array('doc', 'create'),
+            'createplan' => array('productplan', 'create'),
+            'listplans' => array('productplan', 'browse'),
+            'createbuild' => array('build', 'create'),
+            'updatedoc' => array('doc', 'edit'),
+            'createdoclib' => array('doc', 'createLib'),
+            'reviewstory' => array('story', 'review'),
+            'confirmbug' => array('bug', 'confirmBug'),
+            'reviewtestcase' => array('testcase', 'review'),
+            'managerelease' => array('release', 'edit'),
+            'linkprojectstories' => array('project', 'linkStory'),
+            'unlinkprojectstory' => array('project', 'unlinkStory'),
+            'subdividestory' => array('story', 'create'),
+            'linktesttaskcases' => array('testtask', 'linkcase'),
+            'listtestruns' => array('testtask', 'cases'),
+            'recordtestresult' => array('testtask', 'runcase'),
+        );
+        if(isset($map[$method]))
+        {
+            list($mod, $act) = $map[$method];
+            if(!common::hasPriv($mod, $act))
+            {
+                $mcp->auditLog('DENY_PRIV', "method=$method need=$mod/$act");
+                $this->deny("PERMISSION_DENIED: $mod/$act required", 403);
+            }
+        }
+        else
+        {
+            $mcp->auditLog('DENY_UNKNOWN', "method=$method");
+            $this->deny('PERMISSION_DENIED: unknown endpoint', 403);
+        }
+
+        if(strpos($method, 'get') === 0 or strpos($method, 'list') === 0 or strpos($method, 'search') === 0 or $method === 'effortreport')
+        {
+            $mcp->auditLog('READ:' . $method);
+        }
     }
 
     private function daoFail($prefix = '')
@@ -173,8 +311,10 @@ class mcp extends control
         $mcp    = $this->actor();
         $taskID = $this->requireTaskID($mcp);
 
-        $task = $this->getRow(TABLE_TASK, $taskID, 'id,left,estimate,status,deleted');
-        if(!$task or $task->deleted) $this->deny('TASK_NOT_FOUND');
+        $task = $this->getRow(TABLE_TASK, $taskID, 'id,left,estimate,status,deleted,parent');
+        if(!$task or $task->deleted) $this->deny('TASK_NOT_FOUND', 404);
+        $this->loadModel('task');
+        if(!taskModel::isClickable($task, 'start')) $this->deny('INVALID_STATE: task cannot be started from status ' . $task->status, 409);
 
         $this->onlyPost(array('consumed', 'left', 'realStarted', 'comment'));
         if(!isset($_POST['left']) or $_POST['left'] === '')
@@ -196,6 +336,11 @@ class mcp extends control
         $this->writeGuard();
         $mcp    = $this->actor();
         $taskID = $this->requireTaskID($mcp);
+
+        $task = $this->getRow(TABLE_TASK, $taskID, 'id,status,deleted,parent');
+        if(!$task or $task->deleted) $this->deny('TASK_NOT_FOUND', 404);
+        $this->loadModel('task');
+        if(!taskModel::isClickable($task, 'finish')) $this->deny('INVALID_STATE: task cannot be finished from status ' . $task->status, 409);
 
         $this->onlyPost(array('consumed', 'comment'));
         $changes = $this->loadModel('task')->finish($taskID);
@@ -343,9 +488,10 @@ class mcp extends control
         $result = $mcp->createBug();
         if(is_array($result) and isset($result['status']) and $result['status'] === 'exists')
         {
+            $mcp->auditLog('createBug', "duplicate bug#" . (int)$result['id']);
             $this->ok(array('bugID' => (int)$result['id'], 'note' => 'duplicate exists'));
         }
-        if(!is_array($result) or empty($result['id'])) $this->deny('CREATE_FAILED: ' . implode('; ', dao::getError()));
+        if(!is_array($result) or empty($result['id'])) $this->daoFail('CREATE_FAILED: ');
 
         $bugID = (int)$result['id'];
         $this->loadModel('action')->create('bug', $bugID, 'Opened', (string)$this->post->steps);
@@ -358,7 +504,12 @@ class mcp extends control
         $this->writeGuard();
         $mcp   = $this->actor();
         $bugID = (int)$mcp->getQueryParam('bugID');
-        if(!$bugID) $this->deny('bugID required');
+        if(!$bugID) $this->deny('bugID required', 400);
+
+        $bug = $this->getRow(TABLE_BUG, $bugID, 'id,status,deleted');
+        if(!$bug or $bug->deleted) $this->deny('BUG_NOT_FOUND', 404);
+        $this->loadModel('bug');
+        if(!bugModel::isClickable($bug, 'resolve')) $this->deny('INVALID_STATE: bug cannot be resolved from status ' . $bug->status, 409);
 
         $this->onlyPost(array('resolution', 'resolvedBuild', 'comment', 'duplicateBug'));
         if(trim((string)$this->post->resolution) === '') $this->deny('resolution required');
@@ -376,7 +527,12 @@ class mcp extends control
         $this->writeGuard();
         $mcp   = $this->actor();
         $bugID = (int)$mcp->getQueryParam('bugID');
-        if(!$bugID) $this->deny('bugID required');
+        if(!$bugID) $this->deny('bugID required', 400);
+
+        $bug = $this->getRow(TABLE_BUG, $bugID, 'id,status,deleted');
+        if(!$bug or $bug->deleted) $this->deny('BUG_NOT_FOUND', 404);
+        $this->loadModel('bug');
+        if(!bugModel::isClickable($bug, 'close')) $this->deny('INVALID_STATE: bug cannot be closed from status ' . $bug->status, 409);
 
         $this->onlyPost(array('comment'));
         $mcp->closeBug($bugID);
@@ -1094,12 +1250,15 @@ class mcp extends control
         $docID = (int)$mcp->getQueryParam('docID');
         if(!$docID) $this->deny('docID required');
 
-        /* 直接读表，避免 doc::getById 内的 checkPrivDoc 在无会话下 die 掉 JSON 响应。 */
-        $doc = $this->getRow(TABLE_DOC, $docID, 'id,title,lib,deleted');
-        if(empty($doc))             $this->deny('DOC_NOT_FOUND');
-        if(!empty($doc->deleted))   $this->deny('DOC_ALREADY_DELETED');
+        /* 直接读表避免 doc::getById 内 die JS，但显式调用 checkPrivDoc 校验私有文档权限。 */
+        $doc = $this->getRow(TABLE_DOC, $docID, '*');
+        if(empty($doc))             $this->deny('DOC_NOT_FOUND', 404);
+        if(!empty($doc->deleted))   $this->deny('DOC_ALREADY_DELETED', 409);
 
-        $this->loadModel('doc')->delete(TABLE_DOC, $docID);
+        $docModel = $this->loadModel('doc');
+        if(!$docModel->checkPrivDoc($doc)) $this->deny('PERMISSION_DENIED: doc ACL', 403);
+
+        $docModel->delete(TABLE_DOC, $docID);
         if(dao::isError()) $this->daoFail();
 
         $mcp->auditLog('deleteDoc', "doc#$docID " . $doc->title);
@@ -1301,7 +1460,11 @@ class mcp extends control
         if(is_array($this->post->users))  $_POST['users']  = join(',', $this->post->users);
         if(is_array($this->post->groups)) $_POST['groups'] = join(',', $this->post->groups);
 
-        $result = $this->loadModel('doc')->create();
+        $docModel = $this->loadModel('doc');
+        $targetLib = $this->getRow(TABLE_DOCLIB, (int)$this->post->lib, '*');
+        if(!$targetLib or !empty($targetLib->deleted)) $this->deny('DOCLIB_NOT_FOUND', 404);
+        if(!$docModel->checkPrivLib($targetLib)) $this->deny('PERMISSION_DENIED: doclib ACL', 403);
+        $result = $docModel->create();
         if(dao::isError()) $this->daoFail();
         if(!is_array($result) or empty($result['id'])) $this->deny('CREATE_FAILED');
 
@@ -1397,7 +1560,8 @@ class mcp extends control
 
         $docModel = $this->loadModel('doc');
         $doc      = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq($docID)->andWhere('deleted')->eq('0')->fetch();
-        if(empty($doc)) $this->deny('DOC_NOT_FOUND');
+        if(empty($doc)) $this->deny('DOC_NOT_FOUND', 404);
+        if(!$docModel->checkPrivDoc($doc)) $this->deny('PERMISSION_DENIED: doc ACL', 403);
 
         $oldContent = $this->dao->select('*')->from(TABLE_DOCCONTENT)
             ->where('doc')->eq($docID)->andWhere('version')->eq($doc->version)->fetch();

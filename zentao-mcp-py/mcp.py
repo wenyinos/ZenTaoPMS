@@ -5,18 +5,29 @@
 Requires: python3 >= 3.7, git. Configuration is read from .env next to this file:
     ZENTAO_URL, MCP_SECRET, MCP_REPO_PATH, MCP_ACCOUNT, GIT_AUTHOR_MAP
 """
+import hashlib
+import hmac
 import json
 import os
+import re
+import secrets
 import subprocess
 import sys
 import time
-import hashlib
 from datetime import date
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote_plus
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-VERSION = '0.6.3'
+VERSION = '0.7.0'
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = build_opener(_NoRedirectHandler())
 
 
 def load_env():
@@ -29,7 +40,10 @@ def load_env():
                 if not line or line[0] in '#;' or '=' not in line:
                     continue
                 key, value = line.split('=', 1)
-                env[key.strip()] = value.strip()
+                value = value.strip()
+                if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
+                    value = value[1:-1]
+                env[key.strip()] = value
     return env
 
 
@@ -71,24 +85,68 @@ def php_urlencode(value):
     return quote_plus(str(value), safe='').replace('~', '%7E')
 
 
-def zt_call(method, params=None, post=None):
+def canonical_query(params):
+    cleaned = {}
+    for k, v in (params or {}).items():
+        if v is None or k in ('m', 'f', 't', 'token'):
+            continue
+        cleaned[str(k)] = v
+    return '&'.join('%s=%s' % (php_urlencode(k), php_urlencode(cleaned[k])) for k in sorted(cleaned.keys()))
+
+
+def build_v2_signature(secret, http_method, endpoint, canon_query, raw_body, ts, nonce):
+    body_hash = hashlib.sha256(raw_body or b'').hexdigest()
+    string_to_sign = '\n'.join([
+        str(http_method).upper(),
+        str(endpoint).lower(),
+        canon_query,
+        body_hash,
+        str(ts),
+        str(nonce),
+    ])
+    return hmac.new(secret.encode('utf-8'), string_to_sign.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+def zt_call(method, params=None, post=None, force_post=False):
     if SECRET == '':
         raise RuntimeError('MCP_SECRET 未配置：请在 zentao-mcp-py/.env 中设置')
 
-    query_params = dict(params or {})
-    query_params['ts'] = int(time.time())
-    query = '&'.join('%s=%s' % (php_urlencode(k), php_urlencode(v)) for k, v in query_params.items())
-    sign = hashlib.md5((hashlib.md5(query.encode('utf-8')).hexdigest() + SECRET).encode('utf-8')).hexdigest()
+    query_params = {k: v for k, v in (params or {}).items() if v is not None}
+    account = str(query_params.get('actor') or ACCOUNT_DEFAULT).strip()
+    if account == '':
+        raise RuntimeError('MCP_ACCOUNT 未配置：请在 zentao-mcp-py/.env 中设置本机禅道账号')
 
-    url = '%s/mcp-%s.json?%s&token=%s' % (BASE_URL, method, query, sign)
-    if post:
-        body = '&'.join('%s=%s' % (php_urlencode(k), php_urlencode(v)) for k, v in post.items()).encode('utf-8')
-        req = Request(url, data=body, method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})
+    canon_query = canonical_query(query_params)
+    ts = int(time.time())
+    nonce = secrets.token_hex(16)
+
+    use_post = bool(post is not None or force_post)
+    http_method = 'POST' if use_post else 'GET'
+    if use_post:
+        post_clean = {k: v for k, v in (post or {}).items() if v is not None}
+        body = '&'.join('%s=%s' % (php_urlencode(k), php_urlencode(v)) for k, v in post_clean.items()).encode('utf-8')
     else:
-        req = Request(url, method='GET')
+        body = b''
+
+    sig = build_v2_signature(SECRET, http_method, method, canon_query, body, ts, nonce)
+    headers = {
+        'X-Mcp-Version': '2',
+        'X-Mcp-Account': account,
+        'X-Mcp-Timestamp': str(ts),
+        'X-Mcp-Nonce': nonce,
+        'X-Mcp-Signature': sig,
+    }
+    if use_post:
+        headers['Content-Type'] = 'application/x-www-form-urlencoded'
+
+    url = '%s/mcp-%s.json' % (BASE_URL, method)
+    if canon_query:
+        url += '?' + canon_query
+
+    req = Request(url, data=(body if use_post else None), method=http_method, headers=headers)
 
     try:
-        with urlopen(req, timeout=30) as resp:
+        with _OPENER.open(req, timeout=30) as resp:
             raw = resp.read()
     except HTTPError as err:
         raw = err.read()
@@ -107,20 +165,30 @@ def zt_call(method, params=None, post=None):
 # ============ git ============
 
 def zt_git_commits(repo_path, since_hash='', limit=20):
+    if not repo_path or not os.path.isdir(repo_path):
+        raise RuntimeError('Invalid git repository path')
+    if since_hash and not re.match(r'^[0-9a-fA-F]{4,40}$', str(since_hash)):
+        raise RuntimeError('Invalid since_hash format')
+
+    limit_n = max(1, min(int(limit or 20), 200))
     if since_hash:
         probe = subprocess.run(
             ['git', '-C', repo_path, 'cat-file', '-e', since_hash + '^{commit}'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         if probe.returncode != 0:
             since_hash = ''
 
-    cmd = ['git', '-C', repo_path, 'log', '--pretty=format:%x01%an*_*%ad*_*%H*_*%s*_*%ae', '--date=iso', '--name-only']
+    cmd = ['git', '-C', repo_path, '-c', 'core.quotepath=false', 'log',
+           '--pretty=format:%x01%an%x1f%ad%x1f%H%x1f%s%x1f%ae', '--date=iso', '--name-only']
     if since_hash:
         cmd.append(since_hash + '..HEAD')
+        cmd.append('--max-count=%d' % limit_n)
     else:
-        cmd.append('--max-count=%d' % int(limit))
+        cmd.append('--max-count=%d' % limit_n)
 
-    output = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    output = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    if output.returncode != 0:
+        raise RuntimeError('git log failed with exit code %d' % output.returncode)
     text = output.stdout.decode('utf-8', 'replace')
     if not text:
         return []
@@ -133,12 +201,14 @@ def zt_git_commits(repo_path, since_hash='', limit=20):
         lines = block.split('\n')
         header = lines.pop(0)
 
-        parts = header.split('*_*')
-        email = parts.pop() if len(parts) > 4 and '@' in parts[-1] else ''
-        name = parts.pop(0)
-        date_str = parts.pop(0)
-        hash_str = parts.pop(0)
-        msg = '*_*'.join(parts).replace('*_*', ' * * ')
+        parts = header.split('\x1f')
+        if len(parts) < 4:
+            continue
+        name = parts[0]
+        date_str = parts[1]
+        hash_str = parts[2]
+        msg = parts[3]
+        email = parts[4] if len(parts) > 4 else ''
 
         files = [f.strip() for f in lines if f.strip()]
         commits.append({
@@ -557,7 +627,7 @@ def zt_tool_result(name, args):
             raise RuntimeError('estimateID 必填')
         params = {'estimateID': int(args['estimateID'])}
         zt_actor_params(params, args)
-        return zt_call('deleteEffort', params)
+        return zt_call('deleteEffort', params, force_post=True)
 
     # ---- 删除（软删除，须显式 confirm=yes）----
     zt_delete_tools = {
@@ -575,7 +645,7 @@ def zt_tool_result(name, args):
             raise RuntimeError('confirm 必须显式传 yes（软删除：行保留在库中，deleted=1）')
         params = {id_key: int(args[id_key]), 'confirm': 'yes'}
         zt_actor_params(params, args)
-        return zt_call(method, params)
+        return zt_call(method, params, force_post=True)
 
     # ---- 发布 / 测试 / 文档 ----
     if name == 'zentao_create_release':
@@ -638,7 +708,7 @@ def zt_tool_result(name, args):
         post = {}
         for key in ('title', 'type', 'pri', 'stage', 'precondition', 'keywords', 'story', 'module', 'comment'):
             if key in args:
-                post[key] = args[key]
+                post[key] = zt_list_arg(args[key]) if key == 'stage' else args[key]
         if args.get('steps'):
             post['steps'] = json.dumps(args['steps'], ensure_ascii=False)
         return zt_call('updateTestcase', params, post)
@@ -802,7 +872,7 @@ def zt_tool_result(name, args):
             raise RuntimeError('storyID 必填')
         params = {'projectID': int(args['projectID']), 'storyID': int(args['storyID'])}
         zt_actor_params(params, args)
-        return zt_call('unlinkProjectStory', params)
+        return zt_call('unlinkProjectStory', params, force_post=True)
 
     if name == 'zentao_subdivide_story':
         if not args.get('storyID'):
@@ -917,6 +987,7 @@ def build_tools():
             'pri': {'type': 'integer', 'description': '优先级 0-4（可选）'},
             'story': {'type': 'integer', 'description': '关联需求 ID（可选）'},
             'module': {'type': 'integer', 'description': '模块 ID（可选）'},
+            'parent': {'type': 'integer', 'description': '父任务 ID（创建子任务时使用，可选）'},
             'actor': ACTOR_PROP,
             'comment': COMMENT_PROP,
         }, ['projectID', 'name']),
@@ -996,6 +1067,7 @@ def build_tools():
             'assignedTo': {'type': 'string', 'description': '指派给（可选）'},
             'project': {'type': 'integer', 'description': '所属项目（可选）'},
             'story': {'type': 'integer', 'description': '相关需求（可选）'},
+            'keywords': {'type': 'string', 'description': '关键词（可选）'},
             'actor': ACTOR_PROP,
         }, ['title', 'product']),
 
@@ -1003,6 +1075,7 @@ def build_tools():
             'bugID': {'type': 'integer', 'description': 'Bug ID'},
             'resolution': {'type': 'string', 'description': '解决方案：fixed/bydesign/duplicate/external/postponed/willnotfix/notrepro/worked'},
             'resolvedBuild': {'type': 'string', 'description': '解决版本（可选）'},
+            'duplicateBug': {'type': 'integer', 'description': '重复 Bug ID（resolution=duplicate 时可选）'},
             'comment': COMMENT_PROP,
             'actor': ACTOR_PROP,
         }, ['bugID', 'resolution']),
@@ -1523,14 +1596,24 @@ def handle_request(req):
     elif method == 'tools/list':
         zt_respond(req_id, {'tools': TOOLS})
     elif method == 'tools/call':
-        params = req.get('params') or {}
+        params = req.get('params')
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):
+            zt_respond_error(req_id, -32602, 'Invalid params')
+            return
         name = str(params.get('name', ''))
         args = params.get('arguments') or {}
         if not isinstance(args, dict):
-            args = {}
+            zt_respond_error(req_id, -32602, 'Invalid arguments')
+            return
         try:
-            text = zt_json(zt_tool_result(name, args))
-            zt_respond(req_id, {'content': [{'type': 'text', 'text': text}]})
+            res = zt_tool_result(name, args)
+            is_err = isinstance(res, dict) and res.get('code') not in (None, 0)
+            payload = {'content': [{'type': 'text', 'text': zt_json(res)}]}
+            if is_err:
+                payload['isError'] = True
+            zt_respond(req_id, payload)
         except Exception as exc:  # noqa: BLE001 - mirror PHP catch(Exception)
             zt_respond(req_id, {'content': [{'type': 'text', 'text': str(exc)}], 'isError': True})
     else:
@@ -1549,16 +1632,19 @@ def main():
         try:
             req = json.loads(line)
         except ValueError:
+            zt_respond_error(None if False else '', -32700, 'Parse error')
             continue
         if not isinstance(req, dict) or 'method' not in req:
+            rid = req.get('id') if isinstance(req, dict) else ''
+            zt_respond_error(rid if rid is not None else '', -32600, 'Invalid Request')
             continue
 
         try:
             handle_request(req)
         except Exception as exc:  # noqa: BLE001
-            sys.stderr.write('[zentao-mcp] %s\n' % exc)
+            sys.stderr.write('[zentao-mcp] %s\n' % type(exc).__name__)
             sys.stderr.flush()
-            zt_respond_error(req.get('id'), -32603, 'Internal error: %s' % exc)
+            zt_respond_error(req.get('id'), -32603, 'Internal error')
 
 
 if __name__ == '__main__':

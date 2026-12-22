@@ -5,14 +5,175 @@ class mcpModel extends model
 
     public function getEnv($key)
     {
-        $envFile = dirname(__FILE__) . '/.env';
-        if(!file_exists($envFile)) return '';
-        $env = parse_ini_file($envFile);
+        static $env = null;
+        if($env === null)
+        {
+            $envFile = dirname(__FILE__) . '/.env';
+            $env     = file_exists($envFile) ? (parse_ini_file($envFile) ?: array()) : array();
+        }
         return isset($env[$key]) ? (string)$env[$key] : '';
+    }
+
+    /**
+     * Get HTTP header value (case-insensitive, supports CGI/FPM HTTP_* fallback).
+     *
+     * @param  string $name  e.g. X-Mcp-Signature
+     * @access public
+     * @return string
+     */
+    public function getHeader($name)
+    {
+        $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+        if(isset($_SERVER[$serverKey])) return trim((string)$_SERVER[$serverKey]);
+        if(function_exists('getallheaders'))
+        {
+            $target = strtolower($name);
+            foreach(getallheaders() as $k => $v)
+            {
+                if(strtolower($k) === $target) return trim((string)$v);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Build canonical query string excluding routing and legacy token params.
+     *
+     * @access public
+     * @return string
+     */
+    public function getCanonicalQuery()
+    {
+        parse_str((string)$this->server->query_string, $query);
+        unset($query['m'], $query['f'], $query['t'], $query['token']);
+        ksort($query, SORT_STRING);
+        return http_build_query($query, '', '&', PHP_QUERY_RFC1738);
+    }
+
+    /**
+     * Consume a nonce atomically to prevent replay within 600s window.
+     *
+     * @param  string $account
+     * @param  string $nonce
+     * @access public
+     * @return bool
+     */
+    public function consumeNonce($account, $nonce)
+    {
+        if(!preg_match('/^[a-fA-F0-9]{16,64}$/', (string)$nonce)) return false;
+        $dir = $this->app->getTmpRoot() . 'mcp/nonces';
+        if(!is_dir($dir)) @mkdir($dir, 0750, true);
+
+        // 惰性清理 >600s 的旧 nonce 文件
+        if(random_int(1, 50) === 1)
+        {
+            $files = @glob($dir . '/*');
+            if(is_array($files))
+            {
+                $cutoff = time() - 600;
+                foreach($files as $f)
+                {
+                    if(@filemtime($f) < $cutoff) @unlink($f);
+                }
+            }
+        }
+
+        $key  = hash('sha256', strtolower((string)$account) . '|' . strtolower((string)$nonce));
+        $path = $dir . '/' . $key;
+        $fp   = @fopen($path, 'xb');
+        if($fp === false) return false;
+        @fwrite($fp, (string)time());
+        @fclose($fp);
+        @chmod($path, 0640);
+        return true;
+    }
+
+    /**
+     * Check whether an account exists, is not deleted and not locked.
+     *
+     * @param  string $account
+     * @access public
+     * @return object|false
+     */
+    public function getActiveAccount($account)
+    {
+        $account = trim((string)$account);
+        if($account === '' or !preg_match('/^[a-zA-Z0-9._@-]{1,30}$/', $account)) return false;
+        $user = $this->dao->select('*')->from(TABLE_USER)
+            ->where('account')->eq($account)
+            ->andWhere('deleted')->eq(0)
+            ->fetch();
+        if(!$user) return false;
+        if(!empty($user->locked) and $user->locked !== '0000-00-00 00:00:00')
+        {
+            $lockMinutes = isset($this->config->user->lockMinutes) ? (int)$this->config->user->lockMinutes : 10;
+            if((time() - strtotime($user->locked)) < $lockMinutes * 60) return false;
+        }
+        return $user;
+    }
+
+    /**
+     * Verify request timestamp freshness (v2 header or v1 query fallback when enabled).
+     *
+     * @access public
+     * @return bool
+     */
+    public function checkTimestamp()
+    {
+        $tsHeader = $this->getHeader('X-Mcp-Timestamp');
+        if($tsHeader !== '')
+        {
+            $ts = (int)$tsHeader;
+            return $ts > 0 and abs(time() - $ts) <= 300;
+        }
+        if($this->getEnv('MCP_ALLOW_V1') === '1')
+        {
+            $ts = (int)$this->getQueryParam('ts');
+            return $ts > 0 and abs(time() - $ts) <= 300;
+        }
+        return false;
     }
 
     public function checkToken()
     {
+        $version = $this->getHeader('X-Mcp-Version');
+        $sig     = $this->getHeader('X-Mcp-Signature');
+        $ts      = $this->getHeader('X-Mcp-Timestamp');
+        $nonce   = $this->getHeader('X-Mcp-Nonce');
+        $headerAccount = $this->getHeader('X-Mcp-Account');
+
+        /* v2 HMAC-SHA256 签名通道（默认强制） */
+        if($version === '2' or $sig !== '')
+        {
+            if($version !== '2' or $sig === '' or $ts === '' or $nonce === '' or $headerAccount === '') return false;
+            if(!preg_match('/^[a-fA-F0-9]{16,64}$/', $nonce)) return false;
+
+            $secret = $this->getUserSecret($headerAccount);
+            if($secret === '') return false;
+            if(!$this->getActiveAccount($headerAccount)) return false;
+
+            // 校验 query 中的 actor（若存在）必须与签名账号一致，防止越权冒充
+            $queryActor = trim((string)$this->getQueryParam('actor'));
+            if($queryActor !== '' and $queryActor !== $headerAccount) return false;
+
+            $rawBody = (string)file_get_contents('php://input');
+            $httpMethod = strtoupper(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET');
+            $endpoint   = strtolower((string)$this->app->getMethodName());
+            $canonicalQuery = $this->getCanonicalQuery();
+
+            $stringToSign = $httpMethod . "\n" . $endpoint . "\n" . $canonicalQuery . "\n" . hash('sha256', $rawBody) . "\n" . $ts . "\n" . $nonce;
+            $expected     = hash_hmac('sha256', $stringToSign, $secret);
+            if(!hash_equals($expected, strtolower($sig))) return false;
+
+            if(!$this->consumeNonce($headerAccount, $nonce)) return false;
+
+            $this->authAccount = $headerAccount;
+            return true;
+        }
+
+        /* 兼容 v1 双 MD5（默认关闭，仅 MCP_ALLOW_V1=1 显式开启） */
+        if($this->getEnv('MCP_ALLOW_V1') !== '1') return false;
+
         parse_str($this->server->query_string, $query);
         $token = isset($query['token']) ? (string)$query['token'] : '';
         if($token === '') return false;
@@ -20,20 +181,20 @@ class mcpModel extends model
 
         $actor = isset($query['actor']) ? trim((string)$query['actor']) : '';
 
-        /* 带 actor 的请求（写操作）：必须使用该账号的个人密钥签名。 */
         if($actor !== '')
         {
             $secret = $this->getUserSecret($actor);
-            if($secret === '') return false;    /* 该账号尚未生成个人密钥 —— 无共享密钥可退，直接拒绝 */
+            if($secret === '' or !$this->getActiveAccount($actor)) return false;
             if(!$this->verifyToken($token, $query, $secret)) return false;
             $this->authAccount = $actor;
+            $this->auditLog('DEPRECATED_V1', 'method=' . $this->app->getMethodName());
             return true;
         }
 
-        /* 无 actor 的请求（读操作）：命中任一已生成的个人密钥才放行。 */
         $account = $this->matchPersonalToken($token, $query);
-        if($account === '') return false;
+        if($account === '' or !$this->getActiveAccount($account)) return false;
         $this->authAccount = $account;
+        $this->auditLog('DEPRECATED_V1', 'method=' . $this->app->getMethodName());
         return true;
     }
 
@@ -90,20 +251,44 @@ class mcpModel extends model
         return isset($query[$key]) ? $query[$key] : '';
     }
 
-    public function checkTimestamp()
-    {
-        $ts = (int)$this->getQueryParam('ts');
-        if($ts <= 0) return false;
-        return abs(time() - $ts) <= 300;
-    }
-
     public function checkGuard()
     {
         $ips = $this->getEnv('MCP_IPS');
         if($ips !== '')
         {
+            $clientIP = isset($this->server->remote_addr) ? (string)$this->server->remote_addr : '';
+            if($clientIP === '') return false;
             $allow = array_filter(array_map('trim', explode(',', $ips)));
-            if(!in_array((string)$this->server->remote_addr, $allow)) return false;
+            $matched = false;
+            foreach($allow as $rule)
+            {
+                if($rule === $clientIP) { $matched = true; break; }
+                if(strpos($rule, '/') !== false)
+                {
+                    list($subnet, $mask) = explode('/', $rule, 2);
+                    $ipBin  = @inet_pton($clientIP);
+                    $netBin = @inet_pton($subnet);
+                    if($ipBin !== false and $netBin !== false and strlen($ipBin) === strlen($netBin))
+                    {
+                        $maskBits = (int)$mask;
+                        $maxBits  = strlen($ipBin) * 8;
+                        if($maskBits >= 0 and $maskBits <= $maxBits)
+                        {
+                            $bytes = intdiv($maskBits, 8);
+                            $rem   = $maskBits % 8;
+                            if(substr($ipBin, 0, $bytes) === substr($netBin, 0, $bytes))
+                            {
+                                if($rem === 0 or ((ord($ipBin[$bytes]) ^ ord($netBin[$bytes])) & (0xFF << (8 - $rem))) === 0)
+                                {
+                                    $matched = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(!$matched) return false;
         }
         return true;
     }
@@ -116,19 +301,36 @@ class mcpModel extends model
     public function auditLog($action, $summary = '')
     {
         $dir = $this->app->getTmpRoot() . 'mcp';
-        if(!is_dir($dir)) @mkdir($dir, 0755, true);
-        $auth = $this->authAccount === '' ? 'none' : 'personal:' . $this->authAccount;
-        $line = date('Y-m-d H:i:s') . "\t" . $this->server->remote_addr . "\t" . $action . "\t" . $auth . "\t" . trim($summary) . "\n";
-        @file_put_contents($dir . '/access-' . date('Ymd') . '.log', $line, FILE_APPEND);
+        if(!is_dir($dir)) @mkdir($dir, 0750, true);
+        $auth        = $this->authAccount === '' ? 'none' : 'personal:' . $this->authAccount;
+        $cleanAction = str_replace(array("\r", "\n", "\t"), ' ', (string)$action);
+        $cleanSum    = str_replace(array("\r", "\n", "\t"), ' ', trim((string)$summary));
+        $ip          = str_replace(array("\r", "\n", "\t"), ' ', (string)$this->server->remote_addr);
+        $line        = date('Y-m-d H:i:s') . "\t" . $ip . "\t" . $cleanAction . "\t" . $auth . "\t" . $cleanSum . "\n";
+        $logFile     = $dir . '/access-' . date('Ymd') . '.log';
+        @file_put_contents($logFile, $line, FILE_APPEND | LOCK_EX);
+        @chmod($logFile, 0640);
     }
 
+    /**
+     * Load complete user context (admin, rights, groups) for RBAC/ACL checks.
+     *
+     * @param  string $account
+     * @access public
+     * @return bool
+     */
     public function setActor($account = '')
     {
+        $account = trim((string)$account);
         if($account === '') return false;
 
-        $user = $this->loadModel('user')->getById($account);
-        if(empty($user->account)) return false;
+        $user = $this->getActiveAccount($account);
+        if(!$user) return false;
 
+        $userModel    = $this->loadModel('user');
+        $user->admin  = strpos((string)$this->app->company->admins, ",{$user->account},") !== false;
+        $user->rights = $userModel->authorize($user->account);
+        $user->groups = $userModel->getGroups($user->account);
         $this->app->user = $user;
         return true;
     }
