@@ -5,3 +5,9 @@
 /.github/**     export-ignore
 /.gitignore     export-ignore
 /.gitattributes export-ignore
+/.claude/**     export-ignore
+/.workbuddy/**  export-ignore
+/.qoder/**      export-ignore
+/.mcp.json      export-ignore
+/doc/code-review-optimization-plan.md export-ignore
+/doc/auth-and-env-review-plan.md      export-ignore

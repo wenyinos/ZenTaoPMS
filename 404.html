@@ -1,21 +1,26 @@
 <!DOCTYPE html>
-<meta charset="utf-8"/><meta name="referrer" content="no-referrer">
-<script src="//cdn.zhaolinlang.com/cdn.dnpw.org/404/v3.min.js" maincolor="#f00" tips="" error="" jumptime="-1" jumptarget="/" charset="utf-8"></script>
-<script>
-function diy(){
-
-}
-</script>
-<!--
-欢迎加入404公益，使用说明如下：
-src：加载资源域名，递增可能有其他样式；
-maincolor: 主题色调或高亮色，可配合您站点主色进行配置；
-jumptime: 自动跳转时间，单位秒，-1为手动点击跳转；
-jumptarget：自动跳转目标网址，默认 / 网站首页；
-tips: 页面短提示，客户端语言为中文默认为“错误提示”，其他为“Oops!”；
-error：页面长提示，客户端语言为中文默认为“该页面找不到或已被删除”，其他为“The page was not found”；
-function diy()}内可以写入自己的javascript代码，用于如修改页面元素等，会在页面加载完成后立即执行；
-你还可以新增CSS代码并利用!important特性，覆盖页面样式；
-项目主页:
-https://www.dnpw.org/404
--->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>404 - 页面未找到</title>
+<style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f7fa; color: #2c3e50; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .card { text-align: center; padding: 48px 36px; background: #fff; border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); max-width: 420px; width: 90%; }
+  .code { font-size: 64px; font-weight: 700; color: #6f42c1; line-height: 1; margin: 0 0 12px; }
+  .title { font-size: 20px; margin: 0 0 8px; }
+  .desc { font-size: 14px; color: #6b7280; margin: 0 0 24px; }
+  .btn { display: inline-block; padding: 10px 24px; background: #6f42c1; color: #fff; text-decoration: none; border-radius: 4px; font-size: 14px; }
+  .btn:hover { background: #5a32a3; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <p class="code">404</p>
+    <h1 class="title">页面未找到 / Page Not Found</h1>
+    <p class="desc">您访问的页面不存在或已被移除。</p>
+    <a class="btn" href="/">返回首页</a>
+  </div>
+</body>
+</html>

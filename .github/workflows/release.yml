@@ -72,13 +72,14 @@ jobs:
           V="${{ steps.ver.outputs.version }}"
           C="${{ steps.ver.outputs.client_version }}"
           rm -rf dist staging
-          mkdir -p dist staging/tmp
+          mkdir -p dist staging/tmp staging/www/data
 
           # 1) 全量交付包：顶层直出（解压到部署目录即覆盖），.github/.gitignore 按 .gitattributes 排除
           #    注：git archive 不支持 --owner/--group，条目属主默认为 root/root
           git archive --format=tar -o dist/full.tar HEAD
-          # git 不跟踪空目录（tmp/ 已取消跟踪，属运行期数据）：补 tmp/ 条目，保证全新安装的目录可写检查能通过
+          # git 不跟踪空目录（tmp/ 与 www/data/ 已取消跟踪，属运行期数据）：补空目录条目，保证全新安装的目录可写检查能通过
           tar --append --file=dist/full.tar --owner=0 --group=0 -C staging tmp
+          tar --append --file=dist/full.tar --owner=0 --group=0 -C staging www/data
           gzip -9 dist/full.tar
           mv dist/full.tar.gz "dist/ZenTaoPMS-${V}-full.tar.gz"
 
@@ -107,11 +108,16 @@ jobs:
           test -f verify/module/mcp/model.php
           test -f verify/zentao-mcp-py/mcp.py
           test -f verify/bin/ztcli
-          test -f verify/www/ok.txt
           test -d verify/tmp
           test -d verify/www/data
           # 敏感/无关内容必须不在
           test ! -e verify/config/my.php
+          test ! -e verify/www/ok.txt
+          test ! -e verify/www/ioncube.php
+          test ! -e verify/404.html.back
+          test ! -e verify/www/data/upload/1
+          test ! -e verify/extension/custom
+          test ! -e verify/module/misc/ext
           test ! -e verify/.github
           test ! -e verify/.gitignore
           test ! -e verify/.gitattributes
@@ -193,7 +199,7 @@ jobs:
 
           ## 全新安装
 
-          解压后按 README「安装」章节执行：`chmod -R 777 tmp www/data config` → 浏览器打开 `/install.php` 完成后删除/封禁安装入口。
+          解压后按 README「安装」章节执行：`chown -R www:www tmp www/data config && chmod -R 755 tmp www/data config`（请按实际 web 运行用户调整）→ 浏览器打开 `/install.php` 完成后删除/封禁安装入口。
 
           > 本版本号 {{VERSION}} 为社区版专属（上游不存在该版本）；内核行为与禅道 9.8.3 一致，界面为 10.1 移植。
           EOF
