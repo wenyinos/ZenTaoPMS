@@ -58,7 +58,8 @@ class redmineConvertModel extends convertModel
      */
     public function setPath()
     {
-        $this->filePath = realpath($this->post->installPath) . DS . 'files' . DS;
+        $realPath = realpath((string)$this->post->installPath);
+        $this->filePath = ($realPath !== false and is_dir($realPath)) ? $realPath . DS . 'files' . DS : '';
     }
 
     /**

@@ -108,14 +108,35 @@ class svn extends control
      */
     public function ajaxSaveLog()
     {
-        $repoUrl  = trim($this->post->repoUrl);
-        $repoRoot = str_replace('\\', '/', trim($this->post->repoRoot));
-        $message  = trim($this->post->message);
-        $revision = trim($this->post->revision);
-        $files    = $this->post->files;
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest' or !common::hasPriv('svn', 'apiSync'))
+        {
+            http_response_code(403);
+            die();
+        }
+        $repoUrl  = trim((string)$this->post->repoUrl);
+        $repoRoot = str_replace('\\', '/', trim((string)$this->post->repoRoot));
+        $message  = trim((string)$this->post->message);
+        $revision = trim((string)$this->post->revision);
+        $files    = is_array($this->post->files) ? $this->post->files : array();
 
         /* Ignore git. */
         if(strpos($repoUrl, '://') === false) die();
+
+        $repos = $this->svn->getRepos();
+        $matched = false;
+        if(is_array($repos))
+        {
+            foreach($repos as $configuredRepo)
+            {
+                $cfgPath = is_string($configuredRepo) ? $configuredRepo : '';
+                if($cfgPath !== '' and rtrim($cfgPath, '/') === rtrim($repoUrl, '/'))
+                {
+                    $matched = true;
+                    break;
+                }
+            }
+        }
+        if(!$matched) { http_response_code(403); die(); }
 
         $parsedFiles = array();
         $repoDirs    = explode('/', trim($repoUrl, '/'));
@@ -163,6 +184,11 @@ class svn extends control
      */
     public function ajaxGetRepos()
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest' or (!common::hasPriv('svn', 'apiSync') and !common::hasPriv('svn', 'cat') and !common::hasPriv('svn', 'diff')))
+        {
+            http_response_code(403);
+            die('[]');
+        }
         $repos = $this->svn->getRepos();
         die(json_encode($repos));
     }

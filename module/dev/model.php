@@ -35,13 +35,21 @@ class devModel extends model
      */
     public function getFields($table)
     {
+        $allowedTables = array();
+        foreach($this->getTables() as $groupTables)
+        {
+            foreach($groupTables as $tbl) $allowedTables[$tbl] = true;
+        }
+        if(!isset($allowedTables[$table]) or !preg_match('/^[a-zA-Z0-9_]+$/', (string)$table)) return array();
+
         $module      = substr($table, strpos($table, '_') + 1);
         $aliasModule = $subLang = '';
         try
         {
             if(isset($this->config->dev->tableMap[$module])) $aliasModule = $this->config->dev->tableMap[$module];
             if(strpos($aliasModule, '-') !== false) list($aliasModule, $subLang) = explode('-', $aliasModule);
-            $this->app->loadLang($aliasModule ? $aliasModule : $module);
+            $loadMod = $aliasModule ? $aliasModule : $module;
+            if(preg_match('/^[a-zA-Z0-9_]+$/', (string)$loadMod)) $this->app->loadLang($loadMod);
         }
         catch(PDOException $e)
         {
@@ -51,7 +59,7 @@ class devModel extends model
         try
         {
             $this->dbh->setAttribute(PDO::ATTR_CASE, PDO::CASE_LOWER);
-            $sql = "DESC $table";
+            $sql = "DESC `{$table}`";
             $rawFields = $this->dbh->query($sql)->fetchAll();
             $this->dbh->setAttribute(PDO::ATTR_CASE, PDO::CASE_NATURAL);
         }
@@ -133,7 +141,13 @@ class devModel extends model
      */
     public function getAPIs($module)
     {
-        $fileName = $this->app->getModuleRoot() . $module . DS . 'control.php';
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module)) return array();
+        $moduleRoot = realpath($this->app->getModuleRoot());
+        $fileName   = realpath($this->app->getModuleRoot() . $module . DS . 'control.php');
+        if($moduleRoot === false or $fileName === false or strpos($fileName, rtrim($moduleRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0)
+        {
+            return array();
+        }
         if($module != 'common' and $module != 'dev')
         {
             include $fileName;

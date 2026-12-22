@@ -185,6 +185,12 @@ class release extends control
         $release = $this->release->getById((int)$releaseID);
         if(!$release) die(js::error($this->lang->notFound) . js::locate('back'));
 
+        $product = $this->loadModel('product')->getById($release->product);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            die(js::alert(isset($this->lang->product->accessDenied) ? $this->lang->product->accessDenied : 'Access Denied') . js::locate('back'));
+        }
+
         $stories = $release->stories ? $this->dao->select('id,title')->from(TABLE_STORY)
             ->where('id')->in($release->stories)->andWhere('deleted')->eq(0)->orderBy('id')->fetchAll('id') : array();
         $bugs = $release->bugs ? $this->dao->select('id,title')->from(TABLE_BUG)

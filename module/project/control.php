@@ -1444,12 +1444,17 @@ class project extends control
     public function kanbanOrder($projectID)
     {
         if(!$_POST) $this->send(array('result' => 'fail'));
+        $projectID = (int)$projectID;
+        $project   = $this->project->getById($projectID);
+        if(!$project or !$this->project->checkPriv($project)) $this->send(array('result' => 'fail', 'message' => 'Access Denied'));
 
         $laneTypes = array('story', 'module', 'assignedTo', 'pri', 'finishedBy');
         $type      = isset($_POST['type']) ? (string)$_POST['type'] : 'story';
         if(!in_array($type, $laneTypes)) $type = 'story';
 
-        $order = isset($_POST['order']) ? json_decode((string)$_POST['order'], true) : array();
+        $rawOrder = isset($_POST['order']) ? (string)$_POST['order'] : '';
+        if(strlen($rawOrder) > 65536) $this->send(array('result' => 'fail', 'message' => 'Order payload too large'));
+        $order = json_decode($rawOrder, true);
         if(!is_array($order)) $order = array();
 
         $order = $this->project->filterKanbanOrder($projectID, $order);

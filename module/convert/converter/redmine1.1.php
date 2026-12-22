@@ -789,13 +789,19 @@ class redmine11ConvertModel extends redmineConvertModel
             $this->dao->dbh($this->dbh)->insert(TABLE_FILE)->data($file)->exec();
 
             /* Copy file. */
-            $soureFile = $this->filePath . $file->pathname;
+            $cleanRel = str_replace('\\', '/', (string)$file->pathname);
+            if($this->filePath === '' or $cleanRel === '' or $cleanRel[0] === '/' or strpos($cleanRel, "\0") !== false or in_array('..', explode('/', $cleanRel), true))
+            {
+                self::$info['files'][] = sprintf($this->lang->convert->errorFileNotExits, $file->pathname);
+                continue;
+            }
+            $soureFile = $this->filePath . $cleanRel;
             if(!file_exists($soureFile))
             {
                 self::$info['files'][] = sprintf($this->lang->convert->errorFileNotExits, $soureFile);
                 continue;
             }
-            $targetFile = $this->app->getAppRoot() . "www/data/upload/{$this->app->company->id}/" . $file->pathname;
+            $targetFile = $this->app->getAppRoot() . "www/data/upload/{$this->app->company->id}/" . $cleanRel;
             $targetPath = dirname($targetFile);
             if(!is_dir($targetPath)) mkdir($targetPath, 0777, true);
             if(!copy($soureFile, $targetFile))

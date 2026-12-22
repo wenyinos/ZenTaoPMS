@@ -120,13 +120,34 @@ class git extends control
      */
     public function ajaxSaveLog()
     {
-        $repoUrl  = trim($this->post->repoUrl);
-        $repoRoot = str_replace('\\', '/', trim($this->post->repoRoot));
-        $message  = trim($this->post->message);
-        $revision = trim($this->post->revision);
-        $files    = $this->post->files;
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest' or !common::hasPriv('git', 'apiSync'))
+        {
+            http_response_code(403);
+            die();
+        }
+        $repoUrl  = trim((string)$this->post->repoUrl);
+        $repoRoot = str_replace('\\', '/', trim((string)$this->post->repoRoot));
+        $message  = trim((string)$this->post->message);
+        $revision = trim((string)$this->post->revision);
+        $files    = is_array($this->post->files) ? $this->post->files : array();
         if(empty($repoUrl)) die();
         $repoUrl = rtrim($repoUrl, '/') . '/';
+
+        $repos = $this->git->getRepos();
+        $matched = false;
+        if(is_array($repos))
+        {
+            foreach($repos as $configuredRepo)
+            {
+                $cfgPath = is_string($configuredRepo) ? $configuredRepo : '';
+                if($cfgPath !== '' and rtrim(str_replace('\\', '/', $cfgPath), '/') . '/' === rtrim(str_replace('\\', '/', $repoUrl), '/') . '/')
+                {
+                    $matched = true;
+                    break;
+                }
+            }
+        }
+        if(!$matched) { http_response_code(403); die(); }
 
         $parsedFiles = array();
         $repoDirs    = explode('/', trim($repoUrl, '/'));
@@ -174,6 +195,11 @@ class git extends control
      */
     public function ajaxGetRepos()
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest' or (!common::hasPriv('git', 'apiSync') and !common::hasPriv('git', 'cat') and !common::hasPriv('git', 'diff')))
+        {
+            http_response_code(403);
+            die('[]');
+        }
         $repos = $this->git->getRepos();
         die(json_encode($repos));
     }

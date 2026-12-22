@@ -3,7 +3,7 @@
 <head><meta http-equiv='Content-Type' content='text/html; charset=utf-8' /></head>
 <body <?php if($browser != 'opera') echo "bgcolor='transparent'";?> style='color:white; font-size:13px; text-align:center'>
 <?php if($note):?>
-<?php echo $note;?>
+<?php echo htmlspecialchars((string)$note, ENT_QUOTES, 'UTF-8');?>
 <script>window.parent.document.getElementById('updater').className=''</script>
 <?php endif;?>
 </body>

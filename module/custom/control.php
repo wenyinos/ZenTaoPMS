@@ -380,6 +380,9 @@ class custom extends control
      */
     public function ajaxSetMenu($module = 'main', $method = '', $menus = '')
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') $this->send(array('result' => 'fail', 'message' => 'Access Denied'));
+        if($this->post->setPublic and !common::hasPriv('custom', 'setPublic')) $this->send(array('result' => 'fail', 'message' => 'Access Denied'));
+
         if($_POST)
         {
             if(!empty($_POST['menus']))  $menus  = $_POST['menus'];
@@ -391,6 +394,10 @@ class custom extends control
             $menus = header::safe64Decode($menus);
         }
 
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module) or !preg_match('/^[a-zA-Z0-9_]*$/', (string)$method))
+        {
+            $this->send(array('result' => 'fail', 'message' => 'Invalid parameter'));
+        }
         if(empty($menus)) $this->send(array('result' => 'fail', 'message' => $this->lang->custom->saveFail));
 
         if(is_array($menus))
@@ -398,7 +405,10 @@ class custom extends control
             foreach($menus as $menu)
             {
                 $menu = json_decode($menu);
-                $this->custom->saveCustomMenu($menu->value, $menu->module, isset($menu->method) ? $menu->method : '');
+                if(!is_object($menu) or empty($menu->module) or !preg_match('/^[a-zA-Z0-9_]+$/', (string)$menu->module)) continue;
+                $menuMethod = isset($menu->method) ? (string)$menu->method : '';
+                if(!preg_match('/^[a-zA-Z0-9_]*$/', $menuMethod)) continue;
+                $this->custom->saveCustomMenu($menu->value, $menu->module, $menuMethod);
             }
         }
         else
@@ -420,6 +430,10 @@ class custom extends control
      */
     public function ajaxGetMenu($module = 'main', $method = '', $type = '')
     {
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module) or !preg_match('/^[a-zA-Z0-9_]*$/', (string)$method))
+        {
+            die(json_encode(array('result' => 'fail', 'menu' => array())));
+        }
         if($type === 'all')
         {
             $menu = array();
@@ -461,6 +475,9 @@ class custom extends control
      */
     public function ajaxRestoreMenu($setPublic = 0, $confirm = 'no')
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') die(js::error('Access Denied'));
+        if($setPublic and !common::hasPriv('custom', 'setPublic')) die(js::error('Access Denied'));
+
         if($confirm == 'no') die(js::confirm($this->lang->custom->confirmRestore, inlink('ajaxRestoreMenu', "setPublic=$setPublic&confirm=yes")));
 
         $account = $this->app->user->account;

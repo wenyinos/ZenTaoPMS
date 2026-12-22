@@ -1331,8 +1331,14 @@ class story extends control
      */
     public function ajaxGetDetail($storyID)
     {
-        $this->view->actions = $this->action->getList('story', $storyID);
-        $this->view->story   = $this->story->getByID($storyID);
+        if(!common::hasPriv('story', 'view')) { http_response_code(403); die(); }
+        $story = $this->story->getByID((int)$storyID);
+        if(!$story) { http_response_code(404); die(); }
+        $product = $this->loadModel('product')->getById($story->product);
+        if(!$product or !$this->product->checkPriv($product)) { http_response_code(403); die(); }
+
+        $this->view->actions = $this->action->getList('story', (int)$storyID);
+        $this->view->story   = $story;
         $this->display();
     }
 
@@ -1345,7 +1351,28 @@ class story extends control
      */
     public function ajaxGetInfo($storyID)
     {
-        $story = $this->story->getByID($storyID);
+        if(!common::hasPriv('story', 'view') and !common::hasPriv('task', 'create') and !common::hasPriv('task', 'batchCreate'))
+        {
+            http_response_code(403);
+            die('{}');
+        }
+        $story = $this->story->getByID((int)$storyID);
+        if(!$story) { http_response_code(404); die('{}'); }
+        $product = $this->loadModel('product')->getById($story->product);
+        $canView = ($product and $this->product->checkPriv($product));
+        if(!$canView and empty($this->app->user->admin))
+        {
+            $visibleProjects = array_keys($this->loadModel('project')->getPairs('nocode'));
+            if($visibleProjects)
+            {
+                $linked = $this->dao->select('project')->from(TABLE_PROJECTSTORY)
+                    ->where('story')->eq((int)$storyID)
+                    ->andWhere('project')->in($visibleProjects)
+                    ->fetch('project');
+                if($linked) $canView = true;
+            }
+        }
+        if(!$canView) { http_response_code(403); die('{}'); }
 
         $storyInfo['moduleID'] = $story->module;
         $storyInfo['estimate'] = $story->estimate;
@@ -1703,23 +1730,41 @@ class story extends control
      */
     public function import($productID, $branch = 0)
     {
+        $productID = (int)$productID;
+        $product   = $this->loadModel('product')->getById($productID);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
         if($_FILES)
         {
-            $file = $this->loadModel('file')->getUpload('file');
-            $file = $file[0];
+            $files = $this->loadModel('file')->getUpload('file');
+            if(empty($files[0])) die(js::alert($this->lang->error->noData) . js::locate('back'));
+            $file = $files[0];
+            if(strtolower((string)$file['extension']) !== 'csv')
+            {
+                die(js::alert('Only CSV files are allowed') . js::locate('back'));
+            }
 
-            $fileName = $this->file->savePath . $this->file->getSaveName($file['pathname']);
-            move_uploaded_file($file['tmpname'], $fileName);
+            $importDir = rtrim($this->app->getTmpRoot(), '/\\') . '/import/';
+            if(!is_dir($importDir)) @mkdir($importDir, 0750, true);
+            $fileName = $importDir . bin2hex(random_bytes(8)) . '.csv';
+            if(!move_uploaded_file($file['tmpname'], $fileName))
+            {
+                die(js::alert($this->lang->file->errorFileMove) . js::locate('back'));
+            }
 
             $fields = $this->story->getImportFields();
             $parsed = $this->file->parseImportFile($fileName, $fields, $this->post->encode);
             if(empty($parsed['columns']))
             {
-                unlink($fileName);
+                @unlink($fileName);
                 die(js::alert($this->lang->story->error->importNoColumn) . js::locate('back'));
             }
 
             $this->session->set('storyImportFile', $fileName);
+            $this->session->set('storyImportProduct', $productID);
             die(js::locate(inlink('showImport', "productID=$productID&branch=$branch"), 'parent.parent'));
         }
 
@@ -1738,31 +1783,42 @@ class story extends control
      */
     public function showImport($productID, $branch = 0)
     {
-        $fileName = $this->session->storyImportFile;
-        if(empty($fileName) or !file_exists($fileName))
+        $productID = (int)$productID;
+        $product   = $this->loadModel('product')->getById($productID);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            if($_POST) $this->send(array('result' => 'fail', 'message' => array('import' => array('Access Denied'))));
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
+        $importDir = realpath(rtrim($this->app->getTmpRoot(), '/\\') . '/import');
+        $fileName  = (string)$this->session->storyImportFile;
+        $realFile  = $fileName !== '' ? realpath($fileName) : false;
+        if(!$importDir or !$realFile or strpos($realFile, $importDir . DIRECTORY_SEPARATOR) !== 0 or (int)$this->session->storyImportProduct !== $productID)
         {
             die(js::alert($this->lang->error->noData) . js::locate(inlink('import', "productID=$productID")));
         }
 
         if($_POST)
         {
-            $result  = $this->story->createFromImport($fileName, $productID, $this->post->encode);
+            $result  = $this->story->createFromImport($realFile, $productID, $this->post->encode);
             $message = sprintf($this->lang->story->importResult, $result['success'], $result['failed']);
             if($result['failed']) $message .= sprintf($this->lang->story->importFailedLines, join(', ', $result['failedLines']));
 
+            @unlink($realFile);
             $this->session->set('storyImportFile', '');
+            $this->session->set('storyImportProduct', 0);
             if($result['success']) $this->send(array('result' => 'success', 'message' => $message, 'locate' => $this->createLink('product', 'browse', "productID=$productID&branch=$branch")));
             $this->send(array('result' => 'fail', 'message' => array('import' => array($message))));
         }
 
-        $parsed  = $this->story->parseImportRows($fileName, $productID, $this->post->encode);
-        $product = $this->loadModel('product')->getById($productID);
+        $parsed  = $this->story->parseImportRows($realFile, $productID, $this->post->encode);
         $fields  = $this->story->getImportFields();
 
         $columns = array();
         foreach($parsed['columns'] as $field) $columns[$field] = zget($fields, $field, $field);
 
-        $this->product->setMenu($this->products, $productID, $branch);
+        $this->product->setMenu($this->product->getPairs('nocode'), $productID, $branch);
 
         $this->view->title      = $product->name . $this->lang->colon . $this->lang->story->showImport;
         $this->view->position[] = $this->lang->story->showImport;

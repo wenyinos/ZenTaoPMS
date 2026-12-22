@@ -229,9 +229,13 @@ class todoModel extends model
             }
 
             $oldTodos = $this->dao->select('*')->from(TABLE_TODO)->where('id')->in(array_keys($todos))->fetchAll('id');
+            $account  = $this->app->user->account;
+            $isAdmin  = !empty($this->app->user->admin);
             foreach($todos as $todoID => $todo)
             {
+                if(!isset($oldTodos[$todoID])) continue;
                 $oldTodo = $oldTodos[$todoID];
+                if(!$isAdmin and $oldTodo->account !== $account and $oldTodo->assignedTo !== $account) continue;
                 if($oldTodo->type == 'bug' or $oldTodo->type == 'task') $oldTodo->name = '';
                 $this->dao->update(TABLE_TODO)->data($todo)
                     ->autoCheck()
@@ -542,6 +546,10 @@ class todoModel extends model
 
     public function assignTo($todoID)
     {
+        $allowed = array('assignedTo', 'date', 'begin', 'end', 'future', 'lblDisableDate');
+        $rawPost = array_intersect_key($_POST, array_flip($allowed));
+        $oldPost = $_POST;
+        $_POST   = $rawPost;
         $todo = fixer::input('post')
             ->add('assignedBy', $this->app->user->account)
             ->add('assignedDate', helper::now())
@@ -550,6 +558,7 @@ class todoModel extends model
             ->setIF(isset($_POST['lblDisableDate']), 'end',   '2400')
             ->remove('future,lblDisableDate')
             ->get();
+        $_POST = $oldPost;
 
         $this->dao->update(TABLE_TODO)->data($todo)->where('id')->eq((int)$todoID)->exec();
         $this->loadModel('action')->create('todo', $todoID, 'assigned', '', $todo->assignedTo);

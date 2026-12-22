@@ -33,9 +33,20 @@ class datatable extends control
         if(!empty($_POST))
         {
             $account = $this->app->user->account;
-            if($account == 'guest') $this->send(array('result' => 'fail', 'target' => $target, 'message' => 'guest.'));
+            if($account == 'guest') $this->send(array('result' => 'fail', 'message' => 'guest.'));
 
-            $name = 'datatable.' . $this->post->target . '.' . $this->post->name;
+            $target = (string)$this->post->target;
+            $key    = (string)$this->post->name;
+            if(!preg_match('/^[a-zA-Z0-9_]+$/', $target) or !preg_match('/^[a-zA-Z0-9_]+$/', $key))
+            {
+                $this->send(array('result' => 'fail', 'message' => 'Invalid parameter.'));
+            }
+            if($this->post->global and !common::hasPriv('datatable', 'setGlobal'))
+            {
+                $this->send(array('result' => 'fail', 'message' => 'Access Denied.'));
+            }
+
+            $name = 'datatable.' . $target . '.' . $key;
             $this->loadModel('setting')->setItem($account . '.' . $name, $this->post->value);
             if($this->post->global) $this->setting->setItem('system.' . $name, $this->post->value);
 
@@ -54,6 +65,10 @@ class datatable extends control
      */
     public function ajaxCustom($module, $method)
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') die('Access Denied');
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module) or !preg_match('/^[a-zA-Z0-9_]+$/', (string)$method)) die('Invalid parameter');
+        if(!common::hasPriv($module, $method)) die('Access Denied');
+
         $target = $module . ucfirst($method);
         $mode   = isset($this->config->datatable->$target->mode) ? $this->config->datatable->$target->mode : 'table';
         $key    = $mode == 'datatable' ? 'cols' : 'tablecols';
@@ -100,6 +115,10 @@ class datatable extends control
      */
     public function ajaxReset($module, $method, $system = 0, $confirm = 'no')
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') die(js::error('Access Denied'));
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module) or !preg_match('/^[a-zA-Z0-9_]+$/', (string)$method)) die(js::error('Invalid parameter'));
+        if($system and !common::hasPriv('datatable', 'setGlobal')) die(js::error('Access Denied'));
+
         if($confirm == 'no') die(js::confirm($this->lang->datatable->confirmReset, inlink('ajaxReset', "module=$module&method=$method&system=$system&confirm=yes")));
 
         $account = $this->app->user->account;

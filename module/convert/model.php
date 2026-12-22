@@ -21,13 +21,22 @@ class convertModel extends model
      */
     public function connectDB()
     {
-        $dsn = "mysql:host={$this->post->dbHost}; port={$this->post->dbPort};dbname={$this->post->dbName}";
+        $host    = (string)$this->post->dbHost;
+        $port    = (int)$this->post->dbPort;
+        $dbName  = (string)$this->post->dbName;
+        $charset = strtolower((string)$this->post->dbCharset);
+        if(!preg_match('/^[a-zA-Z0-9\.\-:]+$/', $host)) return 'Invalid dbHost';
+        if($port < 1 or $port > 65535) return 'Invalid dbPort';
+        if(!preg_match('/^[a-zA-Z0-9_\-]+$/', $dbName)) return 'Invalid dbName';
+        if(!in_array($charset, array('utf8', 'utf8mb4', 'gbk', 'gb2312', 'latin1'), true)) $charset = 'utf8';
+
+        $dsn = "mysql:host={$host};port={$port};dbname={$dbName};charset={$charset}";
         try 
         {
             $dbh = new PDO($dsn, $this->post->dbUser, $this->post->dbPassword);
             $dbh->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
             $dbh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            $dbh->exec("SET NAMES {$this->post->dbCharset}");
+            $dbh->exec("SET NAMES {$charset}");
             $this->sourceDBH = $dbh;
             return $dbh;
         }
@@ -45,7 +54,7 @@ class convertModel extends model
      */
     public function dbExists()
     {
-        $sql = "SHOW DATABASES like '{$this->post->db->name}'";
+        $sql = "SHOW DATABASES like " . $this->dbh->quote((string)$this->post->db->name);
         return $this->dbh->query($sql)->fetch();
     }
 
@@ -57,7 +66,7 @@ class convertModel extends model
      */
     public function tableExists($table)
     {
-        $sql = "SHOW tables like '$table'";
+        $sql = "SHOW tables like " . $this->dbh->quote((string)$table);
         return $this->dbh->query($sql)->fetch();
     }
 

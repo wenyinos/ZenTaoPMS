@@ -134,6 +134,34 @@ class cron extends control
      */
     public function ajaxExec($restart = false)
     {
+        if(PHP_SAPI !== 'cli')
+        {
+            if(empty($this->app->user->account) or $this->app->user->account === 'guest') die();
+            if($restart)
+            {
+                if(empty($this->app->user->admin) and !common::hasPriv('cron', 'openProcess'))
+                {
+                    http_response_code(403);
+                    die();
+                }
+            }
+            else
+            {
+                if(!$this->cron->runable()) die();
+            }
+        }
+
+        $lockFp = null;
+        if(!$restart)
+        {
+            $lockFp = @fopen($this->app->getTmpRoot() . 'cron_ajax_exec.lock', 'c');
+            if($lockFp and !@flock($lockFp, LOCK_EX | LOCK_NB))
+            {
+                @fclose($lockFp);
+                die();
+            }
+        }
+
         ignore_user_abort(true);
         set_time_limit(0);
         session_write_close();

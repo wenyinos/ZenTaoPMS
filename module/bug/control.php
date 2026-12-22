@@ -1425,7 +1425,19 @@ class bug extends control
      */
     public function ajaxGetDetail($bugID)
     {
-        $this->view->actions = $this->loadModel('action')->getList('bug', $bugID);
+        if(!common::hasPriv('bug', 'view')) { http_response_code(403); die(); }
+        $bug = $this->dao->select('*')->from(TABLE_BUG)->where('id')->eq((int)$bugID)->andWhere('deleted')->eq('0')->fetch();
+        if(!$bug) { http_response_code(404); die(); }
+        $product = $this->loadModel('product')->getById($bug->product);
+        if(!$product or !$this->product->checkPriv($product)) { http_response_code(403); die(); }
+        if($bug->project)
+        {
+            $project = $this->loadModel('project')->getById($bug->project);
+            if(!$project or !$this->project->checkPriv($project)) { http_response_code(403); die(); }
+        }
+        if(!common::hasDBPriv($bug, 'bug', 'view')) { http_response_code(403); die(); }
+
+        $this->view->actions = $this->loadModel('action')->getList('bug', (int)$bugID);
         $this->display();
     }
 
@@ -1628,8 +1640,19 @@ class bug extends control
      */
     public function ajaxGetByID($bugID)
     {
-        $bug = $this->dao->select('*')->from(TABLE_BUG)->where('id')->eq($bugID)->fetch();
-        $realname = $this->dao->select('*')->from(TABLE_USER)->where('account')->eq($bug->assignedTo)->fetch('realname');
+        if(!common::hasPriv('bug', 'view')) { http_response_code(403); die('{}'); }
+        $bug = $this->dao->select('*')->from(TABLE_BUG)->where('id')->eq((int)$bugID)->andWhere('deleted')->eq('0')->fetch();
+        if(!$bug) { http_response_code(404); die('{}'); }
+        $product = $this->loadModel('product')->getById($bug->product);
+        if(!$product or !$this->product->checkPriv($product)) { http_response_code(403); die('{}'); }
+        if($bug->project)
+        {
+            $project = $this->loadModel('project')->getById($bug->project);
+            if(!$project or !$this->project->checkPriv($project)) { http_response_code(403); die('{}'); }
+        }
+        if(!common::hasDBPriv($bug, 'bug', 'view')) { http_response_code(403); die('{}'); }
+
+        $realname = $this->dao->select('realname')->from(TABLE_USER)->where('account')->eq($bug->assignedTo)->fetch('realname');
         $bug->assignedTo = $realname ? $realname : ($bug->assignedTo == 'closed' ? 'Closed' : $bug->assignedTo);
         die(json_encode($bug));
     }
@@ -1718,23 +1741,41 @@ class bug extends control
      */
     public function import($productID, $branch = 0)
     {
+        $productID = (int)$productID;
+        $product   = $this->loadModel('product')->getById($productID);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
         if($_FILES)
         {
-            $file = $this->loadModel('file')->getUpload('file');
-            $file = $file[0];
+            $files = $this->loadModel('file')->getUpload('file');
+            if(empty($files[0])) die(js::alert($this->lang->error->noData) . js::locate('back'));
+            $file = $files[0];
+            if(strtolower((string)$file['extension']) !== 'csv')
+            {
+                die(js::alert('Only CSV files are allowed') . js::locate('back'));
+            }
 
-            $fileName = $this->file->savePath . $this->file->getSaveName($file['pathname']);
-            move_uploaded_file($file['tmpname'], $fileName);
+            $importDir = rtrim($this->app->getTmpRoot(), '/\\') . '/import/';
+            if(!is_dir($importDir)) @mkdir($importDir, 0750, true);
+            $fileName = $importDir . bin2hex(random_bytes(8)) . '.csv';
+            if(!move_uploaded_file($file['tmpname'], $fileName))
+            {
+                die(js::alert($this->lang->file->errorFileMove) . js::locate('back'));
+            }
 
             $fields = $this->bug->getImportFields();
             $parsed = $this->file->parseImportFile($fileName, $fields, $this->post->encode);
             if(empty($parsed['columns']))
             {
-                unlink($fileName);
+                @unlink($fileName);
                 die(js::alert($this->lang->bug->error->importNoColumn) . js::locate('back'));
             }
 
             $this->session->set('bugImportFile', $fileName);
+            $this->session->set('bugImportProduct', $productID);
             die(js::locate(inlink('showImport', "productID=$productID&branch=$branch"), 'parent.parent'));
         }
 
@@ -1753,25 +1794,36 @@ class bug extends control
      */
     public function showImport($productID, $branch = 0)
     {
-        $fileName = $this->session->bugImportFile;
-        if(empty($fileName) or !file_exists($fileName))
+        $productID = (int)$productID;
+        $product   = $this->loadModel('product')->getById($productID);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            if($_POST) $this->send(array('result' => 'fail', 'message' => array('import' => array('Access Denied'))));
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
+        $importDir = realpath(rtrim($this->app->getTmpRoot(), '/\\') . '/import');
+        $fileName  = (string)$this->session->bugImportFile;
+        $realFile  = $fileName !== '' ? realpath($fileName) : false;
+        if(!$importDir or !$realFile or strpos($realFile, $importDir . DIRECTORY_SEPARATOR) !== 0 or (int)$this->session->bugImportProduct !== $productID)
         {
             die(js::alert($this->lang->error->noData) . js::locate(inlink('import', "productID=$productID")));
         }
 
         if($_POST)
         {
-            $result  = $this->bug->createFromImport($fileName, $productID, $this->post->encode);
+            $result  = $this->bug->createFromImport($realFile, $productID, $this->post->encode);
             $message = sprintf($this->lang->bug->importResult, $result['success'], $result['failed']);
             if($result['failed']) $message .= sprintf($this->lang->bug->importFailedLines, join(', ', $result['failedLines']));
 
+            @unlink($realFile);
             $this->session->set('bugImportFile', '');
+            $this->session->set('bugImportProduct', 0);
             if($result['success']) $this->send(array('result' => 'success', 'message' => $message, 'locate' => $this->createLink('bug', 'browse', "productID=$productID&branch=$branch")));
             $this->send(array('result' => 'fail', 'message' => array('import' => array($message))));
         }
 
-        $parsed  = $this->bug->parseImportRows($fileName, $productID, $this->post->encode);
-        $product = $this->loadModel('product')->getById($productID);
+        $parsed  = $this->bug->parseImportRows($realFile, $productID, $this->post->encode);
         $fields  = $this->bug->getImportFields();
 
         $columns = array();

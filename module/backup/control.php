@@ -154,6 +154,23 @@ class backup extends control
     }
 
     /**
+     * Validate backup file name and resolve its base path inside backupPath.
+     *
+     * @param  string $fileName
+     * @access private
+     * @return string|false
+     */
+    private function resolveBackupFile($fileName)
+    {
+        if(!is_string($fileName) or !preg_match('/^[a-zA-Z0-9_\-]+$/', $fileName)) return false;
+        $baseDir = realpath($this->backupPath);
+        $sqlFile = realpath($this->backupPath . $fileName . '.sql.php');
+        if($baseDir === false or $sqlFile === false) return false;
+        if(strpos($sqlFile, rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0) return false;
+        return $baseDir . DIRECTORY_SEPARATOR . $fileName;
+    }
+
+    /**
      * Restore 
      * 
      * @param  string $fileName 
@@ -165,20 +182,23 @@ class backup extends control
     {
         if($confirm == 'no') $this->send(array('result' => 'fail', 'message' => $this->lang->backup->confirmRestore));
 
+        $basePath = $this->resolveBackupFile($fileName);
+        if($basePath === false) $this->send(array('result' => 'fail', 'message' => 'Invalid backup file name.'));
+
         set_time_limit(7200);
 
         /* Restore database. */
-        $this->backup->removeFileHeader($this->backupPath . $fileName . '.sql.php');
-        $result = $this->backup->restoreSQL($this->backupPath . $fileName . '.sql.php');
-        $this->backup->addFileHeader($this->backupPath . $fileName . '.sql.php');
+        $this->backup->removeFileHeader($basePath . '.sql.php');
+        $result = $this->backup->restoreSQL($basePath . '.sql.php');
+        $this->backup->addFileHeader($basePath . '.sql.php');
         if(!$result->result) $this->send(array('result' => 'fail', 'message' => sprintf($this->lang->backup->error->restoreSQL, $result->error)));
 
         /* Restore attatchments. */
-        if(file_exists($this->backupPath . $fileName . '.file.zip.php'))
+        if(file_exists($basePath . '.file.zip.php'))
         {
-            $this->backup->removeFileHeader($this->backupPath . $fileName . '.file.zip.php');
-            $result = $this->backup->restoreFile($this->backupPath . $fileName . '.file.zip.php');
-            $this->backup->addFileHeader($this->backupPath . $fileName . '.file.zip.php');
+            $this->backup->removeFileHeader($basePath . '.file.zip.php');
+            $result = $this->backup->restoreFile($basePath . '.file.zip.php');
+            $this->backup->addFileHeader($basePath . '.file.zip.php');
             if(!$result->result) $this->send(array('result' => 'fail', 'message' => sprintf($this->lang->backup->error->resotreFile, $result->error)));
         }
 
@@ -195,24 +215,31 @@ class backup extends control
      */
     public function delete($fileName, $confirm = 'no')
     {
+        if(!is_string($fileName) or !preg_match('/^[a-zA-Z0-9_\-]+$/', $fileName))
+        {
+            die(js::alert('Invalid backup file name.') . js::reload('parent'));
+        }
         if($confirm == 'no') die(js::confirm($this->lang->backup->confirmDelete, inlink('delete', "fileName=$fileName&confirm=yes")));
 
+        $basePath = $this->resolveBackupFile($fileName);
+        if($basePath === false) die(js::alert('Invalid backup file name.') . js::reload('parent'));
+
         /* Delete database file. */
-        if(file_exists($this->backupPath . $fileName . '.sql.php') and !unlink($this->backupPath . $fileName . '.sql.php'))
+        if(file_exists($basePath . '.sql.php') and !unlink($basePath . '.sql.php'))
         {
-            die(js::alert(sprintf($this->lang->backup->error->noDelete, $this->backupPath . $fileName . '.sql.php')));
+            die(js::alert(sprintf($this->lang->backup->error->noDelete, $basePath . '.sql.php')));
         }
 
         /* Delete attatchments file. */
-        if(file_exists($this->backupPath . $fileName . '.file.zip.php') and !unlink($this->backupPath . $fileName . '.file.zip.php'))
+        if(file_exists($basePath . '.file.zip.php') and !unlink($basePath . '.file.zip.php'))
         {
-            die(js::alert(sprintf($this->lang->backup->error->noDelete, $this->backupPath . $fileName . '.file.zip.php')));
+            die(js::alert(sprintf($this->lang->backup->error->noDelete, $basePath . '.file.zip.php')));
         }
 
         /* Delete code file. */
-        if(file_exists($this->backupPath . $fileName . '.code.zip.php') and !unlink($this->backupPath . $fileName . '.code.zip.php'))
+        if(file_exists($basePath . '.code.zip.php') and !unlink($basePath . '.code.zip.php'))
         {
-            die(js::alert(sprintf($this->lang->backup->error->noDelete, $this->backupPath . $fileName . '.code.zip.php')));
+            die(js::alert(sprintf($this->lang->backup->error->noDelete, $basePath . '.code.zip.php')));
         }
 
         die(js::reload('parent'));

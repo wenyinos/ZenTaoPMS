@@ -20,8 +20,8 @@ class block extends control
     public function __construct($moduleName = '', $methodName = '')
     {
         parent::__construct($moduleName, $methodName);
-        /* Mark the call from zentao or ranzhi. */
-        $this->selfCall = strpos($this->server->http_referer, common::getSysURL() . $this->config->webRoot) === 0 || $this->session->blockModule;
+        $isLogon = ($this->loadModel('user')->isLogon() and !empty($this->app->user->account) and $this->app->user->account !== 'guest');
+        $this->selfCall = $isLogon;
         if($this->methodName != 'admin' and $this->methodName != 'dashboard' and !$this->selfCall and !$this->loadModel('sso')->checkKey()) die('');
     }
 
@@ -70,8 +70,11 @@ class block extends control
             $this->view->blocks = $this->fetch('block', 'main', "module=$module&id=$id");
         }
 
+        $block = $id ? $this->block->getByID($id) : false;
+        if($block and $block->account != $this->app->user->account) die(js::error('Access Denied'));
+
         $this->view->title      = $title;
-        $this->view->block      = $this->block->getByID($id);
+        $this->view->block      = $block;
         $this->view->blockID    = $id;
         $this->view->title      = $title;
         $this->display();
@@ -87,6 +90,15 @@ class block extends control
      */
     public function set($id, $type, $source = '')
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') die(js::error('Access Denied'));
+        $id = (int)$id;
+        $block = $id ? $this->block->getByID($id) : false;
+        if($id and (!$block or $block->account != $this->app->user->account)) die(js::error('Access Denied'));
+
+        if($block and empty($type)) $type = $block->block;
+        $allowedTypes = array('list', 'todo', 'task', 'bug', 'case', 'testtask', 'story', 'plan', 'release', 'build', 'product', 'project', 'assigntome', 'overview', 'statistic', 'productstatistic', 'projectstatistic', 'qastatistic', 'html', 'flowchart', 'dynamic', 'welcome');
+        if($type !== '' and !in_array(strtolower((string)$type), $allowedTypes, true)) die(js::error('Invalid block type'));
+
         if($_POST)
         {
             $source = isset($this->lang->block->moduleList[$source]) ? $source : '';
@@ -95,14 +107,14 @@ class block extends control
             die(js::reload('parent'));
         }
 
-        $block = $this->block->getByID($id);
-        if($block and empty($type)) $type = $block->block;
-
         if(isset($this->lang->block->moduleList[$source]))
         {
-            $func   = 'get' . ucfirst($type) . 'Params';
-            $params = $this->block->$func($source);
-            $this->view->params = json_decode($params, true);
+            $func = 'get' . ucfirst($type) . 'Params';
+            if(method_exists($this->block, $func))
+            {
+                $params = $this->block->$func($source);
+                $this->view->params = json_decode($params, true);
+            }
         }
 
         $this->view->source  = $source;
@@ -171,13 +183,21 @@ class block extends control
      */
     public function resize($id, $type, $data)
     {
+        if(empty($this->app->user->account) or $this->app->user->account === 'guest') $this->send(array('result' => 'fail', 'code' => 403));
+
         $block = $this->block->getByID($id);
         if($block)
         {
+            if($block->account != $this->app->user->account) $this->send(array('result' => 'fail', 'code' => 403));
+
             $field = '';
             if($type == 'vertical') $field = 'height';
             if($type == 'horizontal') $field = 'grid';
             if(empty($field)) $this->send(array('result' => 'fail', 'code' => 400));
+
+            $data = (int)$data;
+            if($field === 'grid')   $data = max(1, min(12, $data));
+            if($field === 'height') $data = max(100, min(2000, $data));
 
             $block->$field = $data;
             $block->params = helper::jsonEncode($block->params);
@@ -330,6 +350,7 @@ class block extends control
         $block = $this->block->getByID($id);
 
         if(empty($block)) return false;
+        if($block->account != $this->app->user->account and empty($this->app->user->admin)) return false;
 
         $html = '';
         if($block->block == 'html')
@@ -789,7 +810,9 @@ class block extends control
      */
     public function close($blockID)
     {
+        if(empty($this->app->user->admin)) die(js::error('Access Denied'));
         $block = $this->block->getByID($blockID);
+        if(empty($block)) die(js::reload('parent'));
         $closedBlock = isset($this->config->block->closed) ? $this->config->block->closed : '';
         $this->dao->delete()->from(TABLE_BLOCK)->where('source')->eq($block->source)->andWhere('block')->eq($block->block)->exec();
         $this->loadModel('setting')->setItem('system.block.closed', $closedBlock . ",{$block->source}|{$block->block}");
@@ -805,6 +828,7 @@ class block extends control
      */
     public function printStatisticBlock($module = 'product')
     {
+        if(!in_array($module, array('product', 'project', 'qa'), true)) die();
         $func = 'print' . ucfirst($module) . 'StatisticBlock';
         $this->view->module = $module;
         $this->$func();
@@ -818,6 +842,7 @@ class block extends control
      */
     public function printOverviewBlock($module = 'product')
     {
+        if(!in_array($module, array('product', 'project', 'qa'), true)) die();
         $func = 'print' . ucfirst($module) . 'OverviewBlock';
         $this->view->module = $module;
         $this->$func();

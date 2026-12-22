@@ -167,8 +167,46 @@ class extensionModel extends model
      * @access public
      * @return void
      */
+    /**
+     * Validate extension code identifier.
+     *
+     * @param  string $extension
+     * @access public
+     * @return bool
+     */
+    public function isValidCode($extension)
+    {
+        return is_string($extension) and (bool)preg_match('/^[a-zA-Z0-9_\-]+$/', $extension);
+    }
+
+    /**
+     * Check zip entries for Zip Slip path traversal.
+     *
+     * @param  array  $files
+     * @access public
+     * @return bool
+     */
+    public function isSafeZipArchive($files)
+    {
+        if(!is_array($files)) return false;
+        foreach($files as $file)
+        {
+            $name = isset($file['filename']) ? str_replace('\\', '/', (string)$file['filename']) : '';
+            if($name === '' or $name[0] === '/' or preg_match('/^[a-zA-Z]:/', $name)) return false;
+            if(strpos($name, "\0") !== false) return false;
+            $parts = explode('/', $name);
+            if(in_array('..', $parts, true)) return false;
+        }
+        return true;
+    }
+
     public function downloadPackage($extension, $downLink)
     {
+        if(!$this->isValidCode($extension)) return false;
+        $parts = parse_url((string)$downLink);
+        if(!$parts or empty($parts['scheme']) or !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) return false;
+        $host = isset($parts['host']) ? strtolower($parts['host']) : '';
+        if($host === '' or !preg_match('/(^|\.)(zentao\.net|zentao\.pm|cnezsoft\.com|wenyinos\.com|github\.com)$/i', $host)) return false;
         $packageFile = $this->getPackageFile($extension);
         $this->agent->fetch($downLink);
         file_put_contents($packageFile, $this->agent->results);
@@ -369,7 +407,7 @@ class extensionModel extends model
      */
     public function processLicense($license)
     {
-        if(strlen($license) > 10) return $license;    // more then 10 letters, not gpl, lgpl, apache, bsd or mit.
+        if(strlen($license) > 10 or !preg_match('/^[a-zA-Z0-9_\-]+$/', (string)$license)) return $license;    // more then 10 letters, not gpl, lgpl, apache, bsd or mit.
 
         $licenseFile = dirname(__FILE__) . '/license/' . strtolower($license) . '.txt';
         if(file_exists($licenseFile)) return file_get_contents($licenseFile);
@@ -546,6 +584,13 @@ class extensionModel extends model
         $return->result = 'ok';
         $return->error  = '';
 
+        if(!$this->isValidCode($extension))
+        {
+            $return->result = 'fail';
+            $return->error  = 'Invalid extension code.';
+            return $return;
+        }
+
         /* try remove pre extracted files. */
         $extensionPath = "ext/$extension";
         if(is_dir($extensionPath)) $this->classFile->removeDir($extensionPath);
@@ -555,6 +600,12 @@ class extensionModel extends model
         $this->app->loadClass('pclzip', true);
         $zip = new pclzip($packageFile);
         $files = $zip->listContent();
+        if(empty($files) or !$this->isSafeZipArchive($files))
+        {
+            $return->result = 'fail';
+            $return->error  = 'Unsafe or invalid zip archive.';
+            return $return;
+        }
         $removePath = $files[0]['filename'];
         if($zip->extract(PCLZIP_OPT_PATH, $extensionPath, PCLZIP_OPT_REMOVE_PATH, $removePath) == 0)
         {
@@ -670,6 +721,7 @@ class extensionModel extends model
 
         /* Remove the zip file. */
         $packageFile = $this->getPackageFile($extension);
+        if(!$this->isValidCode($extension)) return false;
         if(!file_exists($packageFile)) return false;
         if(file_exists($packageFile) and !@unlink($packageFile))
         {
@@ -677,8 +729,9 @@ class extensionModel extends model
         }
 
         /* Remove the extracted files. */
+        $extRoot      = realpath('ext');
         $extractedDir = realpath("ext/$extension");
-        if($extractedDir and $extractedDir != '/' and !$this->classFile->removeDir($extractedDir))
+        if($extRoot and $extractedDir and strpos($extractedDir, rtrim($extRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) === 0 and !$this->classFile->removeDir($extractedDir))
         {
             $removeCommands[] = PHP_OS == 'Linux' ? "rm -fr $extractedDir" : "rmdir $extractedDir /s";
         }

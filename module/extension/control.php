@@ -127,6 +127,12 @@ class extension extends control
             $this->view->error = sprintf($this->lang->extension->noticeOkFile, $statusFile);
             die($this->display());
         }
+        if(!$this->extension->isValidCode($extension))
+        {
+            $this->view->error = 'Invalid extension code.';
+            die($this->display());
+        }
+
         /* Get the package file name. */
         $packageFile = $this->extension->getPackageFile($extension);
 
@@ -436,24 +442,43 @@ class extension extends control
 
         if($_FILES)
         {
-            $tmpName   = $_FILES['file']['tmp_name'];
-            $fileName  = $_FILES['file']['name'];
-            move_uploaded_file($tmpName, $this->app->getTmpRoot() . "/extension/$fileName");
+            $tmpName  = $_FILES['file']['tmp_name'];
+            $fileName = basename((string)$_FILES['file']['name']);
+            if(!preg_match('/^[a-zA-Z0-9_\-\.]+\.zip$/i', $fileName))
+            {
+                die(js::alert('Only valid .zip extension packages are allowed.') . js::locate('back'));
+            }
             $extension = basename($fileName, '.zip');
-            $return    = $this->extension->extractPackage($extension);
+            if(!$this->extension->isValidCode($extension))
+            {
+                die(js::alert('Invalid extension code.') . js::locate('back'));
+            }
+            $targetZip = $this->app->getTmpRoot() . "/extension/$fileName";
+            if(!move_uploaded_file($tmpName, $targetZip))
+            {
+                die(js::alert('Failed to save uploaded package.') . js::locate('back'));
+            }
+            $return = $this->extension->extractPackage($extension);
             if($return->result != 'ok') die(js::alert(str_replace("'", "\'", sprintf($this->lang->extension->errorExtracted, $fileName, $return->error))));
 
             $info = $this->extension->parseExtensionCFG($extension);
             if(isset($info->code) and $info->code != $extension)
             {
+                if(!$this->extension->isValidCode($info->code))
+                {
+                    $classFile = $this->app->loadClass('zfile');
+                    $classFile->removeDir("ext/$extension");
+                    @unlink($targetZip);
+                    die(js::alert('Invalid extension code in package config.') . js::locate('back'));
+                }
                 $classFile = $this->app->loadClass('zfile');
                 $classFile->removeDir("ext/$extension");
-                rename($this->app->getTmpRoot() . "/extension/$fileName", $this->app->getTmpRoot() . "/extension/{$info->code}.zip");
+                rename($targetZip, $this->app->getTmpRoot() . "/extension/{$info->code}.zip");
                 $extension = $info->code;
             }
 
             $info = $this->extension->getInfoFromDB($extension);
-            $type = $info->status == 'installed' ? 'upgrade' : 'install';
+            $type = (!empty($info) and $info->status == 'installed') ? 'upgrade' : 'install';
             $link = $type == 'install' ? inlink('install', "extension=$extension") : inlink('upgrade', "extension=$extension");
             die(js::locate($link, 'parent'));
         }
@@ -469,6 +494,7 @@ class extension extends control
      */
     public function erase($extension)
     {
+        if(!$this->extension->isValidCode($extension)) die(js::alert('Invalid extension code.') . js::locate('back'));
         $this->view->removeCommands = $this->extension->erasePackage($extension);
         $this->view->title      = $this->lang->extension->eraseFinished;
         $this->view->position[] = $this->lang->extension->eraseFinished;
@@ -487,6 +513,7 @@ class extension extends control
      */
     public function upgrade($extension, $downLink = '', $md5 = '', $type = '')
     {
+        if(!$this->extension->isValidCode($extension)) die(js::alert('Invalid extension code.') . js::locate('back'));
         $this->extension->removePackage($extension);
         $this->locate(inlink('install', "extension=$extension&downLink=$downLink&md5=$md5&type=$type&overridePackage=no&ignoreCompatible=yes&overrideFile=no&agreeLicense=no&upgrade=yes"));
     }

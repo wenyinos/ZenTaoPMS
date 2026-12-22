@@ -397,6 +397,14 @@ class file extends control
      */
     public function uploadImages($module, $params, $uid = '', $locate = false)
     {
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$module))
+        {
+            die(json_encode(array('result' => 'fail', 'message' => 'Invalid module')));
+        }
+        if($uid !== '' and !preg_match('/^[a-zA-Z0-9_\-]+$/', (string)$uid))
+        {
+            die(json_encode(array('result' => 'fail', 'message' => 'Invalid uid')));
+        }
         if($locate)
         {
             $sessionName = $uid . 'ImagesFile';

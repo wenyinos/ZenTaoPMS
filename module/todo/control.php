@@ -119,8 +119,39 @@ class todo extends control
      * @access public
      * @return void
      */
+    /**
+     * Check whether current user owns (or is assigned to) a todo item.
+     *
+     * @param  object|false $todo
+     * @param  bool         $allowAssigned
+     * @access private
+     * @return bool
+     */
+    private function checkTodoOwner($todo, $allowAssigned = true)
+    {
+        if(!$todo) return false;
+        if(!empty($this->app->user->admin)) return true;
+        $account = $this->app->user->account;
+        if($todo->account === $account) return true;
+        if($allowAssigned and isset($todo->assignedTo) and $todo->assignedTo === $account) return true;
+        return false;
+    }
+
+    /**
+     * Edit a todo.
+     *
+     * @param  int    $todoID
+     * @access public
+     * @return void
+     */
     public function edit($todoID)
     {
+        $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, true))
+        {
+            die(js::error('Access Denied') . js::locate('back'));
+        }
+
         if(!empty($_POST))
         {
             $changes = $this->todo->update($todoID);
@@ -133,10 +164,6 @@ class todo extends control
             if(isonlybody())die(js::closeModal('parent.parent'));
             die(js::locate(inlink('view', "todoID=$todoID"), 'parent'));
         }
-
-        /* Judge a private todo or not, If private, die. */
-        $todo = $this->todo->getById($todoID);
-        if($todo->private and $this->app->user->account != $todo->account) die('private');
 
         $todo->date = date("Y-m-d", strtotime($todo->date));
         $this->view->title      = $this->lang->todo->common . $this->lang->colon . $this->lang->todo->edit;
@@ -167,7 +194,7 @@ class todo extends control
             $todoIDList  = array();
             $columns     = 7;
 
-            if($account == '') $account = $this->app->user->account;
+            if($account == '' or (!empty($this->app->user->admin) ? false : ($account != $this->app->user->account))) $account = $this->app->user->account;
             $bugs       = $this->bug->getUserBugPairs($account);
             $tasks      = $this->task->getUserTaskPairs($account, $status);
             $allTodos   = $this->todo->getList($type, $account, $status);
@@ -242,6 +269,7 @@ class todo extends control
     public function activate($todoID)
     {
         $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, true)) die(js::error('Access Denied') . js::locate('back'));
         if($todo->status == 'done') $this->todo->activate($todoID);
         if(isonlybody()) die(js::reload('parent.parent'));
         die(js::reload('parent'));
@@ -258,6 +286,7 @@ class todo extends control
     public function close($todoID)
     {
         $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, true)) die(js::error('Access Denied') . js::locate('back'));
         if($todo->status == 'done') $this->todo->close($todoID);
         if(isonlybody()) die(js::reload('parent.parent'));
         die(js::reload('parent'));
@@ -273,6 +302,8 @@ class todo extends control
      */
     public function assignTo($todoID)
     {
+        $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, true)) die(js::error('Access Denied') . js::locate('back'));
         if(!empty($_POST))
         {
             if(empty($_POST['assignedTo'])) die(js::error($this->lang->todo->noAssignedTo));
@@ -348,6 +379,12 @@ class todo extends control
      */
     public function delete($todoID, $confirm = 'no')
     {
+        $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, false))
+        {
+            if($this->server->ajax) $this->send(array('result' => 'fail', 'message' => 'Access Denied'));
+            die(js::error('Access Denied'));
+        }
         if($confirm == 'no')
         {
             echo js::confirm($this->lang->todo->confirmDelete, $this->createLink('todo', 'delete', "todoID=$todoID&confirm=yes"));
@@ -387,6 +424,7 @@ class todo extends control
     public function finish($todoID)
     {
         $todo = $this->todo->getById($todoID);
+        if(!$this->checkTodoOwner($todo, true)) die(js::error('Access Denied') . js::locate('back'));
         if($todo->status != 'done') $this->todo->finish($todoID);
         if(in_array($todo->type, array('bug', 'task', 'story')))
         {
@@ -412,6 +450,7 @@ class todo extends control
             foreach($_POST['todoIDList'] as $todoID)
             {
                 $todo = $this->todo->getById($todoID);
+                if(!$this->checkTodoOwner($todo, true)) continue;
                 if($todo->status != 'done') $this->todo->finish($todoID);
             }
             die(js::reload('parent'));
@@ -433,6 +472,7 @@ class todo extends control
             foreach($_POST['todoIDList'] as $todoID)
             {
                 $todo = $this->todo->getById($todoID);
+                if(!$this->checkTodoOwner($todo, true)) continue;
                 if($todo->status == 'done') $this->todo->close($todoID);
             }
             die(js::reload('parent'));
@@ -448,8 +488,18 @@ class todo extends control
     public function import2Today($todoID = 0)
     {
         $todoIDList = $_POST ? $this->post->todoIDList : array($todoID);
-        $date       = !empty($_POST['date']) ? $_POST['date'] : date::today();
-        $this->dao->update(TABLE_TODO)->set('date')->eq($date)->where('id')->in($todoIDList)->exec();
+        $date       = !empty($_POST['date']) ? (string)$_POST['date'] : date::today();
+        if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = date::today();
+        if(!empty($todoIDList))
+        {
+            $query = $this->dao->update(TABLE_TODO)->set('date')->eq($date)->where('id')->in($todoIDList);
+            if(empty($this->app->user->admin))
+            {
+                $account = $this->app->user->account;
+                $query->andWhere('account', true)->eq($account)->orWhere('assignedTo')->eq($account)->markRight(1);
+            }
+            $query->exec();
+        }
         $this->locate($this->session->todoList);
     }
 
@@ -526,7 +576,18 @@ class todo extends control
      */
     public function ajaxGetDetail($todoID)
     {
-        $this->view->actions = $this->loadModel('action')->getList('todo', $todoID);
+        $todo = $this->todo->getById($todoID);
+        if(!$todo) { http_response_code(404); die(); }
+        if($todo->private)
+        {
+            if(!$this->checkTodoOwner($todo, true)) { http_response_code(403); die(); }
+        }
+        elseif(!$this->checkTodoOwner($todo, true) and !common::hasPriv('company', 'index'))
+        {
+            http_response_code(403);
+            die();
+        }
+        $this->view->actions = $this->loadModel('action')->getList('todo', (int)$todoID);
         $this->display();
     }
 

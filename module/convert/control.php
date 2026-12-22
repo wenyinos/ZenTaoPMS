@@ -54,7 +54,12 @@ class convert extends control
             echo js::alert($this->lang->convert->mustSelectSource);
             die(js::locate('back'));
         }
-        list($sourceName, $version) = explode('_', $this->post->source);
+        list($sourceName, $version) = array_pad(explode('_', (string)$this->post->source, 2), 2, '');
+        if(!in_array($sourceName, array('BugFree', 'Redmine'), true) or !preg_match('/^[0-9\.]+$/', (string)$version))
+        {
+            echo js::alert($this->lang->convert->mustSelectSource);
+            die(js::locate('back'));
+        }
         $setFunc = "set$sourceName";
         $this->view->title      = $this->lang->convert->common . $this->lang->colon . $this->lang->convert->setting;
         $this->view->position[] = $this->lang->convert->common;
@@ -106,12 +111,18 @@ class convert extends control
      */
     public function checkConfig()
     {
-        $checkFunc = 'check' . $this->post->source;
+        $source = (string)$this->post->source;
+        if(!in_array($source, array('BugFree', 'Redmine'), true))
+        {
+            echo js::alert($this->lang->convert->mustSelectSource);
+            die(js::locate('back'));
+        }
+        $checkFunc = 'check' . $source;
         $this->view->title       = $this->lang->convert->common . $this->lang->colon . $this->lang->convert->checkConfig;
         $this->view->position[]  = $this->lang->convert->common;
         $this->view->position[]  = $this->lang->convert->checkConfig;
-        $this->view->source      = $this->post->source;
-        $this->view->checkResult = $this->fetch('convert', $checkFunc, "version={$this->post->version}");
+        $this->view->source      = $source;
+        $this->view->checkResult = $this->fetch('convert', $checkFunc, "version=" . urlencode((string)$this->post->version));
         $this->display();
     }
 
@@ -190,14 +201,20 @@ class convert extends control
      */
     public function execute()
     {
-        $convertFunc = 'convert' . $this->post->source;
+        $source = (string)$this->post->source;
+        if(!in_array($source, array('BugFree', 'Redmine'), true))
+        {
+            echo js::alert($this->lang->convert->mustSelectSource);
+            die(js::locate('back'));
+        }
+        $convertFunc = 'convert' . $source;
         $this->view->title      = $this->lang->convert->common . $this->lang->colon . $this->lang->convert->execute;
         $this->view->position[] = $this->lang->convert->common;
         $this->view->position[] = $this->lang->convert->execute;
-        $this->view->source     = $this->post->source;
+        $this->view->source     = $source;
         $this->view->version    = $this->post->version;
 
-        $this->view->executeResult = $this->fetch('convert', $convertFunc, "version={$this->post->version}");
+        $this->view->executeResult = $this->fetch('convert', $convertFunc, "version=" . urlencode((string)$this->post->version));
         $this->display();
     }
 
@@ -210,6 +227,7 @@ class convert extends control
      */
     public function convertBugFree($version)
     {
+        if(!in_array((string)$version, array('1', '2'), true)) die(js::alert('Invalid BugFree version.') . js::locate('back'));
         helper::import('./converter/bugfree.php');
         helper::import("./converter/bugfree$version.php");
         $className = "bugfree{$version}ConvertModel";
@@ -229,6 +247,7 @@ class convert extends control
      */
     public function convertRedmine($version)
     {
+        if((string)$version !== '1.1') die(js::alert('Invalid Redmine version.') . js::locate('back'));
         helper::import('./converter/redmine.php');
         helper::import("./converter/redmine$version.php");
         $className = "redmine11ConvertModel";

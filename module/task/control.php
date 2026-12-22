@@ -1141,7 +1141,14 @@ class task extends control
      */
     public function ajaxGetDetail($taskID)
     {
-        $this->view->actions = $this->loadModel('action')->getList('task', $taskID);
+        if(!common::hasPriv('task', 'view')) { http_response_code(403); die(); }
+        $task = $this->dao->select('*')->from(TABLE_TASK)->where('id')->eq((int)$taskID)->andWhere('deleted')->eq('0')->fetch();
+        if(!$task) { http_response_code(404); die(); }
+        $project = $this->loadModel('project')->getById($task->project);
+        if(!$project or !$this->project->checkPriv($project)) { http_response_code(403); die(); }
+        if(!common::hasDBPriv($task, 'task', 'view')) { http_response_code(403); die(); }
+
+        $this->view->actions = $this->loadModel('action')->getList('task', (int)$taskID);
         $this->display();
     }
 
@@ -1392,13 +1399,19 @@ class task extends control
      */
     public function ajaxGetByID($taskID)
     {
-        $task     = $this->dao->select('*')->from(TABLE_TASK)->where('id')->eq($taskID)->fetch();
-        $realname = $this->dao->select('*')->from(TABLE_USER)->where('account')->eq($task->assignedTo)->fetch('realname');
+        if(!common::hasPriv('task', 'view')) { http_response_code(403); die('{}'); }
+        $task = $this->dao->select('*')->from(TABLE_TASK)->where('id')->eq((int)$taskID)->andWhere('deleted')->eq('0')->fetch();
+        if(!$task) { http_response_code(404); die('{}'); }
+        $project = $this->loadModel('project')->getById($task->project);
+        if(!$project or !$this->project->checkPriv($project)) { http_response_code(403); die('{}'); }
+        if(!common::hasDBPriv($task, 'task', 'view')) { http_response_code(403); die('{}'); }
+
+        $realname = $this->dao->select('realname')->from(TABLE_USER)->where('account')->eq($task->assignedTo)->fetch('realname');
         $task->assignedTo = $realname ? $realname : ($task->assignedTo == 'closed' ? 'Closed' : $task->assignedTo);
         if($task->story)
         {
             $this->app->loadLang('story');
-            $stage = $this->dao->select('*')->from(TABLE_STORY)->where('id')->eq($task->story)->andWhere('version')->eq($task->storyVersion)->fetch('stage');
+            $stage = $this->dao->select('stage')->from(TABLE_STORY)->where('id')->eq($task->story)->andWhere('version')->eq($task->storyVersion)->fetch('stage');
             $task->storyStage = zget($this->lang->story->stageList, $stage);
         }
         die(json_encode($task));
@@ -1481,23 +1494,41 @@ class task extends control
      */
     public function import($projectID)
     {
+        $projectID = (int)$projectID;
+        $project   = $this->loadModel('project')->getById($projectID);
+        if(!$project or !$this->project->checkPriv($project))
+        {
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
         if($_FILES)
         {
-            $file = $this->loadModel('file')->getUpload('file');
-            $file = $file[0];
+            $files = $this->loadModel('file')->getUpload('file');
+            if(empty($files[0])) die(js::alert($this->lang->error->noData) . js::locate('back'));
+            $file = $files[0];
+            if(strtolower((string)$file['extension']) !== 'csv')
+            {
+                die(js::alert('Only CSV files are allowed') . js::locate('back'));
+            }
 
-            $fileName = $this->file->savePath . $this->file->getSaveName($file['pathname']);
-            move_uploaded_file($file['tmpname'], $fileName);
+            $importDir = rtrim($this->app->getTmpRoot(), '/\\') . '/import/';
+            if(!is_dir($importDir)) @mkdir($importDir, 0750, true);
+            $fileName = $importDir . bin2hex(random_bytes(8)) . '.csv';
+            if(!move_uploaded_file($file['tmpname'], $fileName))
+            {
+                die(js::alert($this->lang->file->errorFileMove) . js::locate('back'));
+            }
 
             $fields = $this->task->getImportFields();
             $parsed = $this->file->parseImportFile($fileName, $fields, $this->post->encode);
             if(empty($parsed['columns']))
             {
-                unlink($fileName);
+                @unlink($fileName);
                 die(js::alert($this->lang->task->error->importNoColumn) . js::locate('back'));
             }
 
             $this->session->set('taskImportFile', $fileName);
+            $this->session->set('taskImportProject', $projectID);
             die(js::locate(inlink('showImport', "projectID=$projectID"), 'parent.parent'));
         }
 
@@ -1514,31 +1545,42 @@ class task extends control
      */
     public function showImport($projectID)
     {
-        $fileName = $this->session->taskImportFile;
-        if(empty($fileName) or !file_exists($fileName))
+        $projectID = (int)$projectID;
+        $project   = $this->loadModel('project')->getById($projectID);
+        if(!$project or !$this->project->checkPriv($project))
+        {
+            if($_POST) $this->send(array('result' => 'fail', 'message' => array('import' => array('Access Denied'))));
+            die(js::alert('Access Denied') . js::locate('back'));
+        }
+
+        $importDir = realpath(rtrim($this->app->getTmpRoot(), '/\\') . '/import');
+        $fileName  = (string)$this->session->taskImportFile;
+        $realFile  = $fileName !== '' ? realpath($fileName) : false;
+        if(!$importDir or !$realFile or strpos($realFile, $importDir . DIRECTORY_SEPARATOR) !== 0 or (int)$this->session->taskImportProject !== $projectID)
         {
             die(js::alert($this->lang->error->noData) . js::locate(inlink('import', "projectID=$projectID")));
         }
 
         if($_POST)
         {
-            $result  = $this->task->createFromImport($fileName, $projectID, $this->post->encode);
+            $result  = $this->task->createFromImport($realFile, $projectID, $this->post->encode);
             $message = sprintf($this->lang->task->importResult, $result['success'], $result['failed']);
             if($result['failed']) $message .= sprintf($this->lang->task->importFailedLines, join(', ', $result['failedLines']));
 
+            @unlink($realFile);
             $this->session->set('taskImportFile', '');
+            $this->session->set('taskImportProject', 0);
             if($result['success']) $this->send(array('result' => 'success', 'message' => $message, 'locate' => $this->createLink('project', 'task', "projectID=$projectID")));
             $this->send(array('result' => 'fail', 'message' => array('import' => array($message))));
         }
 
-        $parsed  = $this->task->parseImportRows($fileName, $projectID, $this->post->encode);
-        $project = $this->loadModel('project')->getById($projectID);
+        $parsed  = $this->task->parseImportRows($realFile, $projectID, $this->post->encode);
         $fields  = $this->task->getImportFields();
 
         $columns = array();
         foreach($parsed['columns'] as $field) $columns[$field] = zget($fields, $field, $field);
 
-        $this->project->setMenu($this->projects, $projectID);
+        $this->project->setMenu($this->project->getPairs('nocode'), $projectID);
 
         $this->view->title      = $project->name . $this->lang->colon . $this->lang->task->showImport;
         $this->view->position[] = $this->lang->task->showImport;

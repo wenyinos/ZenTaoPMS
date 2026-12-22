@@ -315,7 +315,23 @@ class productplan extends control
     public function ajaxStorySort($planID = 0)
     {
         if(empty($planID)) return true;
-        $this->dao->update(TABLE_PRODUCTPLAN)->set('`order`')->eq($this->post->storys)->where('id')->eq((int)$planID)->exec();
+        if(!common::hasPriv('productplan', 'edit') and !common::hasPriv('productplan', 'linkStory'))
+        {
+            http_response_code(403);
+            return false;
+        }
+        $plan = $this->productplan->getByID((int)$planID);
+        if(!$plan) return false;
+        $product = $this->loadModel('product')->getById($plan->product);
+        if(!$product or !$this->product->checkPriv($product))
+        {
+            http_response_code(403);
+            return false;
+        }
+        $storys = trim((string)$this->post->storys);
+        if(!preg_match('/^[0-9,]*$/', $storys)) return false;
+
+        $this->dao->update(TABLE_PRODUCTPLAN)->set('`order`')->eq($storys)->where('id')->eq((int)$planID)->exec();
     }
 
     /**

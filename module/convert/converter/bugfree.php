@@ -58,7 +58,8 @@ class bugfreeConvertModel extends convertModel
      */
     public function setPath()
     {
-        $this->filePath = realpath($this->post->installPath) . DS . 'BugFile' . DS;
+        $realPath = realpath((string)$this->post->installPath);
+        $this->filePath = ($realPath !== false and is_dir($realPath)) ? $realPath . DS . 'BugFile' . DS : '';
     }
 
     /**

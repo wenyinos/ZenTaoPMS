@@ -398,7 +398,7 @@ class customModel extends model
         }
 
         $this->loadModel('setting')->setItem($account . '.' . $settingKey, $menu);
-        if($setPublic) $this->setting->setItem('system.' . $settingKey, $menu);
+        if($setPublic and common::hasPriv('custom', 'setPublic')) $this->setting->setItem('system.' . $settingKey, $menu);
 
         $this->loadModel('score')->create('ajax', 'customMenu');
     }

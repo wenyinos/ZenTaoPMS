@@ -24,6 +24,11 @@ class blockModel extends model
     public function save($id, $source, $type, $module = 'my')
     {
         $block = $id ? $this->getByID($id) : null;
+        if($id and (!$block or $block->account != $this->app->user->account))
+        {
+            dao::$errors[] = 'Access Denied';
+            return false;
+        }
         $data = fixer::input('post')
             ->add('account', $this->app->user->account)
             ->stripTags('html', $this->config->allowedTags)

@@ -278,16 +278,24 @@ class fileModel extends model
 
         extract($_FILES[$htmlTagName]);
         if(!validater::checkFileName($name)) return array();
-        if($this->post->name) $name = $this->post->name;
+        if($this->post->name)
+        {
+            $postName = basename((string)$this->post->name);
+            if(!validater::checkFileName($postName)) return array();
+            $name = $postName;
+        }
+
+        $uuid = isset($_POST['uuid']) ? (string)$_POST['uuid'] : '';
+        if($uuid === '' or !preg_match('/^[a-zA-Z0-9_\-]+$/', $uuid)) return array();
 
         $file = array();
         $file['id'] = 0;
         $file['extension'] = $this->getExtension($name);
         $file['title']     = !empty($_POST['label']) ? htmlspecialchars($_POST['label']) : substr($name, 0, strpos($name, $file['extension']) - 1);
         $file['title']     = $purifier->purify($file['title']);
-        $file['size']      = $_POST['size'];
+        $file['size']      = isset($_POST['size']) ? (int)$_POST['size'] : 0;
         $file['tmpname']   = $tmp_name;
-        $file['uuid']      = $_POST['uuid'];
+        $file['uuid']      = $uuid;
         $file['pathname']  = $this->setPathName(0, $file['extension']);
         $file['chunkpath'] = 'chunks' . DS .'f_' . $file['uuid'] . '.' . $file['extension'] . '.part';
         $file['chunks']    = isset($_POST['chunks']) ? intval($_POST['chunks']) : 0;
@@ -311,6 +319,10 @@ class fileModel extends model
      */
     public function saveUploadFile($file, $uid)
     {
+        $uid = (string)$uid;
+        if($uid === '' or !preg_match('/^[a-zA-Z0-9_\-]+$/', $uid)) return false;
+        if(empty($file['uuid']) or !preg_match('/^[a-zA-Z0-9_\-]+$/', (string)$file['uuid'])) return false;
+
         $uploadFile = array();
 
         $tmpFilePath = $this->app->getTmpRoot() . 'uploadfiles/';
@@ -325,8 +337,8 @@ class fileModel extends model
 
         if($file['chunks'] > 1)
         {
-            $tmpFileChunkPath = $tmpFilePath . $file['chunkpath'];
-            if(!file_exists($tmpFileChunkPath)) mkdir(dirname($tmpFileChunkPath));
+            $tmpFileChunkPath = $tmpFilePath . 'chunks' . DS . 'f_' . $file['uuid'] . '.' . $this->getExtension($file['extension']) . '.part';
+            if(!is_dir(dirname($tmpFileChunkPath))) mkdir(dirname($tmpFileChunkPath), 0777, true);
 
             if($file['chunk'] > 0)
             {
