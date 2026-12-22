@@ -110,4 +110,48 @@
             });
         };
     })(jQuery);
+
+    /* ==========================================================================
+     * 四、jQuery 1.9.1 安全补丁（原型污染与 htmlPrefilter）
+     * ========================================================================== */
+    if($ && $.extend && !$.extend._wySafePatched)
+    {
+        var origExtend = $.extend;
+        var hasOwn = Object.prototype.hasOwnProperty;
+        var safeClean = function(obj, seen)
+        {
+            if(!obj || typeof obj !== 'object') return;
+            if(seen.indexOf(obj) >= 0) return;
+            seen.push(obj);
+            var bad = ['__proto__', 'constructor', 'prototype'];
+            for(var i = 0; i < bad.length; i++)
+            {
+                if(hasOwn.call(obj, bad[i])) delete obj[bad[i]];
+            }
+            for(var k in obj)
+            {
+                if(hasOwn.call(obj, k) && obj[k] && typeof obj[k] === 'object') safeClean(obj[k], seen);
+            }
+        };
+        var patchedExtend = function()
+        {
+            var args = Array.prototype.slice.call(arguments);
+            if(args[0] === true)
+            {
+                for(var i = 2; i < args.length; i++) safeClean(args[i], []);
+            }
+            return origExtend.apply(this, args);
+        };
+        patchedExtend._wySafePatched = true;
+        $.extend = patchedExtend;
+    }
+    if($ && !$.htmlPrefilter)
+    {
+        $.htmlPrefilter = function(html)
+        {
+            return typeof html === 'string'
+                ? html.replace(/<(?!area|br|col|embed|hr|img|input|link|meta|param)(([a-z][^\/\0>\x20\t\r\n\f]*)[^>]*)\/>/gi, '<$1></$2>')
+                : html;
+        };
+    }
 })(jQuery);

@@ -52,7 +52,7 @@ $onlybody     = zget($_GET, 'onlybody', 'no');
 
       js::import($jsRoot . 'all.js');
       js::import($jsRoot . 'compat.js?t=' . $compatJsTs);
-      css::import($defaultTheme . $clientLang . '.' . $clientThemeName . '.css');
+      css::import($defaultTheme . $clientThemeName . '.css?t=' . (file_exists($this->app->getWwwRoot() . 'theme/default/' . $clientThemeName . '.css') ? filemtime($this->app->getWwwRoot() . 'theme/default/' . $clientThemeName . '.css') : 0));
       css::import($defaultTheme . 'compat.css?t=' . $compatCssTs);
   }
 
