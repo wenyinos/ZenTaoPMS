@@ -11,18 +11,18 @@
 */
 
 /* Framework settings. */
-$config->framework->autoRepairTable = true;
-$config->framework->autoLang        = false;
+if(!isset($config->framework->autoRepairTable)) $config->framework->autoRepairTable = true;
+if(!isset($config->framework->autoLang))        $config->framework->autoLang        = false;
 
 /* Upload settings. */
-$config->allowedTags = '<p><span><h1><h2><h3><h4><h5><em><u><strong><br><ol><ul><li><img><a><b><font><hr><pre><div><table><td><th><tr><tbody><embed><style>';
-$config->accountRule = '|^[a-zA-Z0-9_]{1}[a-zA-Z0-9_\.]{1,}[a-zA-Z0-9_]{1}$|';
-$config->checkVersion = true;              // Auto check for new version or not.
+if(!isset($config->allowedTags))   $config->allowedTags   = '<p><span><h1><h2><h3><h4><h5><em><u><strong><br><ol><ul><li><img><a><b><font><hr><pre><div><table><td><th><tr><tbody><embed><style>';
+if(!isset($config->accountRule))   $config->accountRule   = '|^[a-zA-Z0-9_]{1}[a-zA-Z0-9_\.]{1,}[a-zA-Z0-9_]{1}$|';
+if(!isset($config->checkVersion))  $config->checkVersion  = true;              // Auto check for new version or not.
 
 /* Set the wide window size and timeout(ms) and duplicate interval time(s). */
-$config->wideSize      = 1400;
-$config->timeout       = 30000;
-$config->duplicateTime = 60;
+if(!isset($config->wideSize))      $config->wideSize      = 1400;
+if(!isset($config->timeout))       $config->timeout       = 30000;
+if(!isset($config->duplicateTime)) $config->duplicateTime = 60;
 
 $config->productCommonList['en'][0]    = 'Product';
 $config->productCommonList['en'][1]    = 'Project';
@@ -46,7 +46,7 @@ $config->charsets['en']['utf-8']    = 'UTF-8';
 $config->charsets['en']['GBK']      = 'GBK';
 
 /* IP white list settings.*/
-$config->ipWhiteList = '*';
+if(!isset($config->ipWhiteList)) $config->ipWhiteList = '*';
 
 /* Define the tables. */
 define('TABLE_COMPANY',       '`' . $config->db->prefix . 'company`');

@@ -160,7 +160,7 @@ class commonModel extends model
            README 里 `php bin/ztcli 'http://host/upgrade-execute.html'` 会被权限守卫拒绝、
            静默失败。仅放行 CLI 下的 upgrade 两个方法，Web 路径不受影响
            （upgrade.php 仍由 web server 的 404 规则封禁）。 */
-        if(PHP_SAPI == 'cli' and $module == 'upgrade' and ($method == 'execute' or $method == 'afterExec')) return true;
+        if(PHP_SAPI == 'cli' and $module == 'upgrade' and ($method == 'execute' or $method == 'afterexec')) return true;
 
         if($this->loadModel('user')->isLogon() or ($this->app->company->guest and $this->app->user->account == 'guest'))
         {

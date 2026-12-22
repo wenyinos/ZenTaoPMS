@@ -35,7 +35,8 @@
         <tr>
           <td class='text-center'><?php echo $id;?></td>
           <td class='text-center'><?php echo zget($providers, $hook->provider, $hook->provider);?></td>
-          <td class='text' title='<?php echo $hook->name;?>'><?php echo $hook->name;?></td>
+          <?php $hookName = htmlspecialchars((string)$hook->name, ENT_QUOTES, 'UTF-8', false);?>
+          <td class='text' title='<?php echo $hookName;?>'><?php echo $hookName;?></td>
           <td class='text'><code>repohook.php?token=<?php echo $hook->token;?></code></td>
           <td class='text-center'><?php echo zget($lang->repohook->statusList, $hook->status);?></td>
           <td class='c-actions'>

@@ -947,6 +947,10 @@ class docModel extends model
     {
         if($this->app->user->admin) return true;
 
+        static $templateLibID;
+        if($templateLibID === null) $templateLibID = $this->getTemplateLibID();
+        if($templateLibID and (int)$object->lib === (int)$templateLibID) return true;
+
         static $extraDocLibs;
         if($extraDocLibs === null) $extraDocLibs = $this->getPrivLibsByDoc();
 
@@ -1716,8 +1720,22 @@ class docModel extends model
      */
     public function deleteTemplate($templateID)
     {
-        $this->dao->update(TABLE_DOC)->set('deleted')->eq('1')->where('id')->eq((int)$templateID)->exec();
-        $this->loadModel('action')->create('doc', $templateID, 'deleted', '');
+        $templateLibID = $this->getTemplateLibID();
+        if(!$templateLibID) return false;
+
+        $template = $this->dao->select('id')->from(TABLE_DOC)
+            ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch();
+        if(!$template) return false;
+
+        $this->dao->update(TABLE_DOC)->set('deleted')->eq('1')
+            ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
+            ->exec();
+        $this->loadModel('action')->create('doc', (int)$templateID, 'deleted', '');
+        return !dao::isError();
     }
 
     /**
@@ -1786,13 +1804,68 @@ class docModel extends model
      */
     public function updateDocOrder($orders)
     {
+        $templateLibID = $this->getTemplateLibID();
         $order = 10;
         foreach($orders as $docID)
         {
             if(!is_numeric($docID)) continue;
-            $this->dao->update(TABLE_DOC)->set('`order`')->eq($order)->where('id')->eq((int)$docID)->exec();
+            $docID = (int)$docID;
+            $doc = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq($docID)->andWhere('deleted')->eq('0')->fetch();
+            if(!$doc) continue;
+            if($templateLibID and (int)$doc->lib === (int)$templateLibID) continue;
+            if(!$this->checkPrivDoc($doc)) continue;
+
+            $this->dao->update(TABLE_DOC)->set('`order`')->eq($order)->where('id')->eq($docID)->exec();
             $order += 10;
         }
+    }
+
+    /**
+     * Validate source doc, target lib and target module for move/copy.
+     *
+     * @param  int    $docID
+     * @param  object $data
+     * @access private
+     * @return array|false  array($source, $lib, $moduleID)
+     */
+    private function validateMoveOrCopyTarget($docID, $data)
+    {
+        $templateLibID = $this->getTemplateLibID();
+        $source = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq((int)$docID)->andWhere('deleted')->eq('0')->fetch();
+        if(!$source or ($templateLibID and (int)$source->lib === (int)$templateLibID) or !$this->checkPrivDoc($source))
+        {
+            dao::$errors[] = $this->lang->doc->accessDenied;
+            return false;
+        }
+
+        $lib = $this->dao->select('*')->from(TABLE_DOCLIB)
+            ->where('id')->eq((int)$data->lib)
+            ->andWhere('deleted')->eq('0')
+            ->andWhere('type')->ne('template')
+            ->fetch();
+        if(!$lib or !$this->checkPrivLib($lib))
+        {
+            dao::$errors[] = $this->lang->doc->accessDenied;
+            return false;
+        }
+
+        $moduleID = isset($data->module) ? (int)$data->module : 0;
+        if($moduleID > 0)
+        {
+            $module = $this->dao->select('id')->from(TABLE_MODULE)
+                ->where('id')->eq($moduleID)
+                ->andWhere('type')->eq('doc')
+                ->andWhere('root')->eq((int)$lib->id)
+                ->andWhere('deleted')->eq('0')
+                ->fetch();
+            if(!$module)
+            {
+                dao::$errors[] = $this->lang->doc->accessDenied;
+                return false;
+            }
+        }
+
+        return array($source, $lib, $moduleID);
     }
 
     /**
@@ -1805,15 +1878,16 @@ class docModel extends model
      */
     public function moveDoc($docID, $data)
     {
-        $lib = $this->dao->select('*')->from(TABLE_DOCLIB)->where('id')->eq((int)$data->lib)->fetch();
-        if(!$lib) return false;
+        $checked = $this->validateMoveOrCopyTarget($docID, $data);
+        if(!$checked) return false;
+        list($source, $lib, $moduleID) = $checked;
 
         $this->dao->update(TABLE_DOC)
             ->set('lib')->eq($lib->id)
-            ->set('module')->eq(isset($data->module) ? (int)$data->module : 0)
+            ->set('module')->eq($moduleID)
             ->set('product')->eq($lib->product)
             ->set('project')->eq($lib->project)
-            ->where('id')->eq((int)$docID)
+            ->where('id')->eq((int)$source->id)
             ->exec();
 
         return !dao::isError();
@@ -1832,21 +1906,19 @@ class docModel extends model
      */
     public function copyDoc($docID, $data)
     {
-        $source = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq((int)$docID)->fetch();
-        if(!$source) return false;
-
-        $lib = $this->dao->select('*')->from(TABLE_DOCLIB)->where('id')->eq((int)$data->lib)->fetch();
-        if(!$lib) return false;
+        $checked = $this->validateMoveOrCopyTarget($docID, $data);
+        if(!$checked) return false;
+        list($source, $lib, $moduleID) = $checked;
 
         $sourceContent = $this->dao->select('*')->from(TABLE_DOCCONTENT)
-            ->where('doc')->eq($docID)->orderBy('version_desc')->limit(1)->fetch();
+            ->where('doc')->eq((int)$source->id)->orderBy('version_desc')->limit(1)->fetch();
 
         $now = helper::now();
         $doc = new stdclass();
         $doc->product    = $lib->product;
         $doc->project    = $lib->project;
         $doc->lib        = $lib->id;
-        $doc->module     = isset($data->module) ? (int)$data->module : 0;
+        $doc->module     = $moduleID;
         $doc->title      = $source->title . $this->lang->doc->copySuffix;
         $doc->keywords   = $source->keywords;
         $doc->type       = $source->type;
@@ -1954,17 +2026,45 @@ class docModel extends model
      */
     public function updateTemplate($templateID, $data)
     {
-        $template = $this->dao->select('*')->from(TABLE_DOC)->where('id')->eq((int)$templateID)->fetch();
-        if(!$template) return false;
+        $templateLibID = $this->getTemplateLibID();
+        if(!$templateLibID) return false;
+
+        $template = $this->dao->select('*')->from(TABLE_DOC)
+            ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch();
+        if(!$template)
+        {
+            dao::$errors[] = $this->lang->notFound;
+            return false;
+        }
+
+        $moduleID = isset($data->module) ? (int)$data->module : 0;
+        if($moduleID > 0)
+        {
+            $module = $this->dao->select('id')->from(TABLE_MODULE)
+                ->where('id')->eq($moduleID)
+                ->andWhere('type')->eq('docTemplate')
+                ->andWhere('root')->eq((int)$templateLibID)
+                ->andWhere('deleted')->eq('0')
+                ->fetch();
+            if(!$module)
+            {
+                dao::$errors[] = $this->lang->doc->accessDenied;
+                return false;
+            }
+        }
 
         $now = helper::now();
         $this->dao->update(TABLE_DOC)
             ->set('title')->eq($data->title)
             ->set('keywords')->eq(isset($data->keywords) ? $data->keywords : '')
-            ->set('module')->eq(isset($data->module) ? (int)$data->module : 0)
+            ->set('module')->eq($moduleID)
             ->set('editedBy')->eq($this->app->user->account)
             ->set('editedDate')->eq($now)
             ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
             ->exec();
         if(dao::isError()) return false;
 

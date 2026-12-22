@@ -525,7 +525,15 @@ class doc extends control
         {
             foreach($_POST as $id => $order)
             {
-                $this->dao->update(TABLE_DOCLIB)->set('order')->eq($order)->where('id')->eq($id)->exec();
+                if(!is_numeric($id) or !is_numeric($order)) continue;
+                $lib = $this->dao->select('*')->from(TABLE_DOCLIB)
+                    ->where('id')->eq((int)$id)
+                    ->andWhere('deleted')->eq('0')
+                    ->andWhere('type')->ne('template')
+                    ->fetch();
+                if(!$lib or !$this->doc->checkPrivLib($lib)) continue;
+
+                $this->dao->update(TABLE_DOCLIB)->set('`order`')->eq((int)$order)->where('id')->eq((int)$id)->exec();
             }
             if(dao::isError()) $this->send(array('result' => 'fail', 'message' => dao::getError()));
             $this->send(array('result' => 'success'));
@@ -815,10 +823,31 @@ class doc extends control
             if(!is_array($orders)) $orders = array();
 
             $data = array();
+            $allowedLibs = array();
             foreach($orders as $moduleID => $order)
             {
                 if(!is_numeric($moduleID) or !is_numeric($order)) continue;
-                $data[$moduleID] = $order;
+                $moduleID = (int)$moduleID;
+                $module = $this->dao->select('id,root')->from(TABLE_MODULE)
+                    ->where('id')->eq($moduleID)
+                    ->andWhere('type')->eq('doc')
+                    ->andWhere('deleted')->eq('0')
+                    ->fetch();
+                if(!$module) continue;
+
+                $rootID = (int)$module->root;
+                if(!isset($allowedLibs[$rootID]))
+                {
+                    $lib = $this->dao->select('*')->from(TABLE_DOCLIB)
+                        ->where('id')->eq($rootID)
+                        ->andWhere('deleted')->eq('0')
+                        ->andWhere('type')->ne('template')
+                        ->fetch();
+                    $allowedLibs[$rootID] = ($lib and $this->doc->checkPrivLib($lib));
+                }
+                if(!$allowedLibs[$rootID]) continue;
+
+                $data[$moduleID] = (int)$order;
             }
             if($data) $this->loadModel('tree')->updateOrder($data);
             if(dao::isError()) $this->send(array('result' => 'fail', 'message' => dao::getError()));
@@ -1025,6 +1054,18 @@ class doc extends control
      */
     public function editTemplate($templateID)
     {
+        $templateLibID = $this->doc->getTemplateLibID();
+        $exists = $templateLibID ? $this->dao->select('id')->from(TABLE_DOC)
+            ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch() : false;
+        if(!$exists)
+        {
+            if($_POST) $this->send(array('result' => 'fail', 'message' => array('template' => array($this->lang->notFound))));
+            die(js::error($this->lang->notFound) . js::locate('back'));
+        }
+
         if($_POST)
         {
             $data = fixer::input('post')->setDefault('keywords', '')->get();
@@ -1053,6 +1094,14 @@ class doc extends control
      */
     public function deleteTemplate($templateID, $confirm = 'no')
     {
+        $templateLibID = $this->doc->getTemplateLibID();
+        $exists = $templateLibID ? $this->dao->select('id')->from(TABLE_DOC)
+            ->where('id')->eq((int)$templateID)
+            ->andWhere('lib')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch() : false;
+        if(!$exists) die(js::error($this->lang->notFound) . js::locate('back'));
+
         if($confirm == 'no') die(js::confirm($this->lang->doc->confirmDeleteTemplate, inlink('deleteTemplate', "templateID=$templateID&confirm=yes")));
 
         $this->doc->deleteTemplate($templateID);
@@ -1095,7 +1144,16 @@ class doc extends control
      */
     public function editTemplateType($moduleID)
     {
-        echo $this->fetch('tree', 'edit', "moduleID={$moduleID}&type=docTemplate");
+        $templateLibID = $this->doc->getTemplateLibID();
+        $module = $templateLibID ? $this->dao->select('id')->from(TABLE_MODULE)
+            ->where('id')->eq((int)$moduleID)
+            ->andWhere('type')->eq('docTemplate')
+            ->andWhere('root')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch() : false;
+        if(!$module) die(js::error($this->lang->notFound) . js::locate('back'));
+
+        echo $this->fetch('tree', 'edit', "moduleID=" . (int)$moduleID . "&type=docTemplate");
     }
 
     /**
@@ -1108,12 +1166,25 @@ class doc extends control
      */
     public function deleteTemplateType($moduleID, $confirm = 'no')
     {
-        $templates = $this->doc->getTemplatesByType($moduleID);
+        $templateLibID = $this->doc->getTemplateLibID();
+        $module = $templateLibID ? $this->dao->select('id')->from(TABLE_MODULE)
+            ->where('id')->eq((int)$moduleID)
+            ->andWhere('type')->eq('docTemplate')
+            ->andWhere('root')->eq((int)$templateLibID)
+            ->andWhere('deleted')->eq('0')
+            ->fetch() : false;
+        if(!$module) die(js::error($this->lang->notFound) . js::locate('back'));
+
+        $templates = $this->doc->getTemplatesByType((int)$moduleID);
         if(!empty($templates)) die(js::alert($this->lang->doc->error->templateTypeNotEmpty));
 
         if($confirm == 'no') die(js::confirm($this->lang->doc->confirmDeleteType, inlink('deleteTemplateType', "moduleID=$moduleID&confirm=yes")));
 
-        $this->dao->update(TABLE_MODULE)->set('deleted')->eq(1)->where('id')->eq($moduleID)->exec();
+        $this->dao->update(TABLE_MODULE)->set('deleted')->eq(1)
+            ->where('id')->eq((int)$moduleID)
+            ->andWhere('type')->eq('docTemplate')
+            ->andWhere('root')->eq((int)$templateLibID)
+            ->exec();
         die(js::reload('parent'));
     }
 

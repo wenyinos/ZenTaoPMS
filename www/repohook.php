@@ -33,7 +33,16 @@ if(!isset($config->installed) or !$config->installed) die('');
 /* Run the app. */
 $common = $app->loadCommon();
 
-$result = $common->loadModel('repohook')->receive($_GET, $_SERVER, file_get_contents('php://input'));
-
+$maxBodyBytes = 1048576;
+$rawBody      = file_get_contents('php://input', false, null, 0, $maxBodyBytes + 1);
 header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+if($rawBody !== false and strlen($rawBody) > $maxBodyBytes)
+{
+    http_response_code(413);
+    echo json_encode(array('result' => 'fail', 'message' => 'payload too large'));
+    exit;
+}
+
+$result = $common->loadModel('repohook')->receive($_GET, $_SERVER, (string)$rawBody);
 echo json_encode($result);

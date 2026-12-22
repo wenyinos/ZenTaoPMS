@@ -28,10 +28,10 @@
         <?php foreach($logs as $id => $log):?>
         <tr>
           <td class='text-center'><?php echo $id;?></td>
-          <td class='text-center'><?php echo $log->event;?></td>
-          <td class='text-center'><?php echo $log->createdDate;?></td>
-          <td class='text'><?php echo $log->result;?></td>
-          <td class='text'><code style='word-break:break-all;'><?php echo helper::substr(htmlspecialchars($log->payload, ENT_QUOTES, 'UTF-8'), 200);?></code></td>
+          <td class='text-center'><?php echo htmlspecialchars((string)$log->event, ENT_QUOTES, 'UTF-8');?></td>
+          <td class='text-center'><?php echo htmlspecialchars((string)$log->createdDate, ENT_QUOTES, 'UTF-8');?></td>
+          <td class='text'><?php echo htmlspecialchars((string)$log->result, ENT_QUOTES, 'UTF-8');?></td>
+          <td class='text'><code style='word-break:break-all;'><?php echo htmlspecialchars(helper::substr((string)$log->payload, 200), ENT_QUOTES, 'UTF-8');?></code></td>
         </tr>
         <?php endforeach;?>
       </tbody>

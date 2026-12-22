@@ -34,6 +34,8 @@ $common = $app->loadCommon();
 $badge  = $common->loadModel('badge');
 
 header('Content-Type: image/svg+xml; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'");
 header('Cache-Control: public, max-age=300');
 
 echo $badge->render($_GET);

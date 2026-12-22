@@ -162,14 +162,23 @@ class repohookModel extends model
      */
     public function saveLog($hookID, $event, $payload, $result)
     {
-        $log = new stdclass();
-        $log->hookID      = (int)$hookID;
-        $log->event       = (string)$event;
-        $log->payload     = (string)$payload;
-        $log->result      = (string)$result;
-        $log->createdDate = helper::now();
+        try
+        {
+            $payload = (string)$payload;
+            if(strlen($payload) > 65000) $payload = substr($payload, 0, 65000) . '...[truncated]';
 
-        $this->dao->insert(TABLE_REPOHOOKLOG)->data($log)->exec();
+            $log = new stdclass();
+            $log->hookID      = (int)$hookID;
+            $log->event       = (string)$event;
+            $log->payload     = $payload;
+            $log->result      = (string)$result;
+            $log->createdDate = helper::now();
+
+            $this->dao->insert(TABLE_REPOHOOKLOG)->data($log)->exec();
+        }
+        catch(Throwable $e)
+        {
+        }
     }
 
     /**
@@ -194,7 +203,7 @@ class repohookModel extends model
 
         if(!$this->verifySignature($hook, $server, $rawBody))
         {
-            $this->saveLog($hook->id, $event, $rawBody, 'signature verification failed');
+            $this->saveLog($hook->id, $event, '[redacted: invalid signature]', 'signature verification failed');
             return array('result' => 'fail', 'message' => 'invalid signature');
         }
 
@@ -224,13 +233,18 @@ class repohookModel extends model
         {
             /* GitLab: X-Gitlab-Event: Push Hook / Tag Push Hook / Merge Request Hook ... */
             $event = strtolower($this->header($server, 'X-Gitlab-Event'));
-            return strpos($event, 'push') !== false ? 'push' : trim(str_replace(' hook', '', $event));
+            $event = strpos($event, 'push') !== false ? 'push' : trim(str_replace(' hook', '', $event));
+        }
+        else
+        {
+            /* GitHub / Gitea: X-GitHub-Event / X-Gitea-Event，值为 push / ping / ... */
+            $event = $this->header($server, 'X-GitHub-Event');
+            if($event === '') $event = $this->header($server, 'X-Gitea-Event');
+            $event = strtolower(trim($event));
         }
 
-        /* GitHub / Gitea: X-GitHub-Event / X-Gitea-Event，值为 push / ping / ... */
-        $event = $this->header($server, 'X-GitHub-Event');
-        if($event === '') $event = $this->header($server, 'X-Gitea-Event');
-        return strtolower(trim($event));
+        $event = substr(preg_replace('/[^a-z0-9_:-]/', '', $event), 0, 50);
+        return $event !== '' ? $event : 'unknown';
     }
 
     /**

@@ -56,8 +56,16 @@ class mcpModel extends model
 
     public function getUserSecret($account)
     {
-        if($account === '') return '';
-        return (string)$this->loadModel('setting')->getItem('owner=system&module=mcp&section=keys&key=' . $account);
+        $account = trim((string)$account);
+        if($account === '' or !preg_match('/^[a-zA-Z0-9._@-]{1,30}$/', $account)) return '';
+
+        $row = $this->dao->select('value')->from(TABLE_CONFIG)
+            ->where('owner')->eq('system')
+            ->andWhere('module')->eq('mcp')
+            ->andWhere('section')->eq('keys')
+            ->andWhere('`key`')->eq($account)
+            ->fetch();
+        return $row ? (string)$row->value : '';
     }
 
     public function generateUserSecret($account)
@@ -336,7 +344,14 @@ class mcpModel extends model
     public function getSyncState($repoRoot)
     {
         if($repoRoot === '') return '';
-        return (string)$this->loadModel('setting')->getItem('owner=system&module=mcp&section=sync&key=' . $this->syncStateKey($repoRoot));
+
+        $row = $this->dao->select('value')->from(TABLE_CONFIG)
+            ->where('owner')->eq('system')
+            ->andWhere('module')->eq('mcp')
+            ->andWhere('section')->eq('sync')
+            ->andWhere('`key`')->eq($this->syncStateKey($repoRoot))
+            ->fetch();
+        return $row ? (string)$row->value : '';
     }
 
     public function advanceSyncState($repoRoot, $hash)
