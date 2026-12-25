@@ -6,50 +6,56 @@
  *   php bin/build-assets.php
  *
  * Tasks:
- *   1. Deduplicate language-prefixed theme bundles (en/zh-cn/zh-tw.<theme>.css -> <theme>.css)
- *      and normalize leftover purple hex colors in the wenyin theme overlay.
+ *   1. Build the clean, theme-agnostic ZUI 10.1 base bundle (www/theme/default/base.css)
+ *      from www/theme/zui/css/min.css (rewriting font paths) + www/theme/default/style.css.
+ *   2. Verify the shared overlay assets (wenyin-themes.css, compat.css, mobile.css).
  */
-$root      = dirname(__DIR__);
-$themeDir  = $root . '/www/theme/default';
-$wenyinCss = $root . '/www/theme/wenyin/style.css';
+$root       = dirname(__DIR__);
+$zuiMinCss  = $root . '/www/theme/zui/css/min.css';
+$defaultCss = $root . '/www/theme/default/style.css';
+$themeDir   = $root . '/www/theme/default';
 
-$colorMap = array(
-    '#271c8c' => '#5a32a3',
-    '#271C8C' => '#5a32a3',
-    '#402fd5' => '#6f42c1',
-    '#402FD5' => '#6f42c1',
-    '#6759de' => '#8a63d0',
-    '#6759DE' => '#8a63d0',
-);
-
-if(is_file($wenyinCss))
+if(!is_file($zuiMinCss))
 {
-    $css = (string)file_get_contents($wenyinCss);
-    $new = str_replace(array_keys($colorMap), array_values($colorMap), $css);
-    if($new !== $css)
-    {
-        file_put_contents($wenyinCss, $new);
-        echo "Updated colors in www/theme/wenyin/style.css\n";
-    }
+    fwrite(STDERR, "Missing source file: www/theme/zui/css/min.css\n");
+    exit(1);
 }
 
-$themes = array('wenyin', 'blackberry', 'lightblue');
-foreach($themes as $theme)
-{
-    $target = $themeDir . '/' . $theme . '.css';
-    $source = is_file($target) ? $target : ($themeDir . '/zh-cn.' . $theme . '.css');
-    if(!is_file($source))
-    {
-        fwrite(STDERR, "Missing source bundle for theme: $theme\n");
-        exit(1);
-    }
+$base = (string)file_get_contents($zuiMinCss);
+/* Rewrite relative font URLs from theme/zui/css/ to theme/default/ */
+$base = str_replace(
+    array("url(../fonts/", "url('../fonts/", 'url("../fonts/'),
+    array("url(../zui/fonts/", "url('../zui/fonts/", 'url("../zui/fonts/'),
+    $base
+);
 
-    $css = (string)file_get_contents($source);
-    if($theme === 'wenyin')
+if(is_file($defaultCss))
+{
+    $style = trim((string)file_get_contents($defaultCss));
+    if($style !== '') $base .= "\n" . $style . "\n";
+}
+
+$baseTarget = $themeDir . '/base.css';
+file_put_contents($baseTarget, $base);
+echo "Built www/theme/default/base.css (" . strlen($base) . " bytes)\n";
+
+$checkFiles = array(
+    'www/theme/wenyin-themes.css',
+    'www/theme/default/compat.css',
+    'www/theme/mobile.css',
+    'www/js/wenyin-themes.js',
+    'www/js/compat.js',
+);
+foreach($checkFiles as $rel)
+{
+    $abs = $root . '/' . $rel;
+    if(is_file($abs))
     {
-        $css = str_replace(array_keys($colorMap), array_values($colorMap), $css);
+        echo "Verified {$rel} (" . filesize($abs) . " bytes)\n";
     }
-    file_put_contents($target, $css);
-    echo "Built www/theme/default/{$theme}.css (" . strlen($css) . " bytes)\n";
+    else
+    {
+        echo "Notice: {$rel} not created yet\n";
+    }
 }
 echo "Asset build completed.\n";

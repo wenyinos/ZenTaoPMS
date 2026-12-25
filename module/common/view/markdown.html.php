@@ -12,7 +12,7 @@ $editor['id'] = explode(',', $editor['id']);
 .CodeMirror,.CodeMirror-scroll{min-height:200px!important;}
 .CodeMirror-fullscreen + .editor-preview-side{display:block;}
 .CodeMirror-fullscreen, .editor-preview-side{margin-bottom:40px;}
-.editor-preview-side table > tbody > tr:last-child td{border:1px solid #e5e5e5 !important}
+.editor-preview-side table > tbody > tr:last-child td{border:1px solid var(--zt-border-soft, #e5e5e5) !important}
 .editor-toolbar {padding: 1px;}
 .editor-toolbar .icon-html:before {content:"HTML"; font-size: 12px; padding: 0 2px;}
 .editor-toolbar .icon:before {font-size: 14px;}

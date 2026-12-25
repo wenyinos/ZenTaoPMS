@@ -1018,4 +1018,41 @@ class user extends control
         if(empty($contactList)) return false;
         return print(html::select('', $contactList, '', "class='form-control' onchange=\"setMailto('mailto', this.value)\""));
     }
+
+    /**
+     * AJAX: Admin uploads a user's avatar from org user management.
+     *
+     * @param  int $userID
+     * @access public
+     * @return void
+     */
+    public function ajaxUploadAvatar($userID = 0)
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        if($_SERVER['REQUEST_METHOD'] !== 'POST' or !common::hasPriv('user', 'edit'))
+        {
+            http_response_code(403);
+            die(json_encode(array('result' => 'fail', 'message' => '无权修改该用户头像')));
+        }
+        $file = isset($_FILES['avatar']) ? $_FILES['avatar'] : null;
+        die(json_encode($this->user->saveAvatar((int)$userID, $file)));
+    }
+
+    /**
+     * AJAX: Admin resets a user's avatar to default from org user management.
+     *
+     * @param  int $userID
+     * @access public
+     * @return void
+     */
+    public function ajaxResetAvatar($userID = 0)
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        if($_SERVER['REQUEST_METHOD'] !== 'POST' or !common::hasPriv('user', 'edit'))
+        {
+            http_response_code(403);
+            die(json_encode(array('result' => 'fail', 'message' => '无权修改该用户头像')));
+        }
+        die(json_encode($this->user->resetAvatar((int)$userID)));
+    }
 }

@@ -8,9 +8,9 @@
 .board-item > .info {line-height: 22px; margin-top: 6px;}
 .board-item + .board-item {margin-top: 10px;}
 .board-item .task-left {float: right; font-size: 12px; color: #a6aab8;}
-.board.can-drop-in {background-color: #fff!important; opacity: 1!important;}
-.c-board.dragging {color: #006af1;}
-.board.drop-to {background-color: #fff0d5!important;}
+.board.can-drop-in {background-color: var(--zt-surface-warm, #fff)!important; opacity: 1!important;}
+.c-board.dragging {color: var(--zt-primary, #006af1);}
+.board.drop-to {background-color: var(--zt-drop-bg, #fff0d5)!important;}
 .board-drag-holder {background: #ccc; background: rgba(0, 0, 0, .1); border-radius: 2px; border: 1px solid rgba(0,0,0,.05); display: none;}
 .board.drop-to .board-drag-holder {display: block;}
 .board-item + .board-drag-holder {margin-top: 10px;}

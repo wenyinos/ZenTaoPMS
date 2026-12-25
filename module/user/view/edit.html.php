@@ -25,6 +25,74 @@
     <form class="load-indicator main-form form-ajax" id="createForm" method="post" target='hiddenwin'>
       <table align='center' class="table table-form">
         <caption class='text-left text-muted'><?php echo $lang->user->basicInfo;?></caption>
+        <?php
+        $avatarUrl = commonModel::getAvatarUrl(isset($user->avatar) ? $user->avatar : '');
+        $hasCustomAvatar = !empty($user->avatar) && strpos($avatarUrl, 'default-avatar.svg') === false;
+        $isSelfEdit = (isset($app->user->id) && (int)$app->user->id === (int)$user->id);
+        ?>
+        <tr>
+          <th class='w-90px'><?php echo $lang->user->avatar;?></th>
+          <td colspan='3'>
+            <div class='wy-avatar-panel wy-avatar-panel-inline'>
+              <img class='wy-avatar-preview<?php if($isSelfEdit) echo ' js-current-user-avatar';?>' id='wyUserAvatarPreview' src='<?php echo $avatarUrl;?>' alt='' />
+              <div class='wy-avatar-meta'>
+                <div class='wy-avatar-actions'>
+                  <input type='file' id='wyUserAvatarInput' accept='image/jpeg,image/png,image/webp,image/gif' style='display:none;' />
+                  <button type='button' class='btn btn-sm btn-secondary' id='wyUserAvatarBtn'><?php echo $lang->user->uploadAvatar;?></button>
+                  <button type='button' class='btn btn-sm' id='wyUserAvatarReset' <?php if(!$hasCustomAvatar) echo "style='display:none;'";?>><?php echo $lang->user->resetAvatar;?></button>
+                  <span class='wy-avatar-msg text-muted' id='wyUserAvatarMsg'></span>
+                </div>
+                <div class='wy-avatar-tip text-muted'><?php echo $lang->user->avatarTip;?></div>
+              </div>
+            </div>
+            <script>
+            (function(){
+              var input = document.getElementById('wyUserAvatarInput');
+              var btn   = document.getElementById('wyUserAvatarBtn');
+              var reset = document.getElementById('wyUserAvatarReset');
+              var prev  = document.getElementById('wyUserAvatarPreview');
+              var msg   = document.getElementById('wyUserAvatarMsg');
+              var isSelf = <?php echo $isSelfEdit ? 'true' : 'false';?>;
+              function syncAll(url) {
+                prev.src = url;
+                if(!isSelf) return;
+                var imgs = document.querySelectorAll('.js-current-user-avatar');
+                for(var i = 0; i < imgs.length; i++) imgs[i].src = url;
+              }
+              btn.addEventListener('click', function(){ input.click(); });
+              input.addEventListener('change', function(){
+                if(!input.files || !input.files[0]) return;
+                if(input.files[0].size > 2 * 1024 * 1024) { msg.textContent = '图片不能超过 2MB'; return; }
+                msg.textContent = '上传中...';
+                var fd = new FormData();
+                fd.append('avatar', input.files[0]);
+                fetch(<?php echo json_encode($this->createLink('user', 'ajaxUploadAvatar', "userID=$user->id"));?>, {method:'POST', body:fd, credentials:'same-origin'})
+                  .then(function(r){ return r.json(); })
+                  .then(function(res){
+                    if(res && res.result === 'success') {
+                      syncAll(res.url + (res.url.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now());
+                      reset.style.display = '';
+                      msg.textContent = '已更新';
+                    } else { msg.textContent = (res && res.message) || '上传失败'; }
+                  }).catch(function(){ msg.textContent = '网络错误，请重试'; });
+                input.value = '';
+              });
+              reset.addEventListener('click', function(){
+                msg.textContent = '处理中...';
+                fetch(<?php echo json_encode($this->createLink('user', 'ajaxResetAvatar', "userID=$user->id"));?>, {method:'POST', credentials:'same-origin'})
+                  .then(function(r){ return r.json(); })
+                  .then(function(res){
+                    if(res && res.result === 'success') {
+                      syncAll(res.url);
+                      reset.style.display = 'none';
+                      msg.textContent = '已恢复默认头像';
+                    } else { msg.textContent = (res && res.message) || '操作失败'; }
+                  }).catch(function(){ msg.textContent = '网络错误，请重试'; });
+              });
+            })();
+            </script>
+          </td>
+        </tr>
         <tr>
           <th class='w-90px'><?php echo $lang->user->realname;?></th>
           <td class='w-p40'><?php echo html::input('realname', $user->realname, "class='form-control' autocomplete='off'");?></td>

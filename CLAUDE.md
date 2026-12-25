@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-这是 ZenTao 项目管理系统（禅道）的社区定制版本 **WenYinOS ZenTaoPMS 9.11.1（非官方版本）**，采用 PHP + MySQL 的经典单体架构，不依赖 Composer/Node 构建管线（静态主题去重使用零依赖 `php bin/build-assets.php`）。
+这是 ZenTao 项目管理系统（禅道）的社区定制版本 **WenYinOS ZenTaoPMS 9.12.0（非官方版本）**，采用 PHP + MySQL 的经典单体架构，不依赖 Composer/Node 构建管线（静态主题基座使用零依赖 `php bin/build-assets.php`）。
 
-版本号含义：`9.11.1` 不对应官方禅道版本，代表 **9.8.3 功能内核 + 10.1 界面层 + 22.6 功能增补 + 全量安全加固与 PHP 8.5/InnoDB/utf8mb4 治理**。仓库地址：<https://github.com/wenyinos/ZenTaoPMS>
+版本号含义：`9.12.0` 不对应官方禅道版本，代表 **9.8.3 功能内核 + 10.1 界面层 + 22.6 功能增补 + 四套正交明暗主题与自定义头像 + 全量安全加固与 PHP 8.5/InnoDB/utf8mb4 治理**。仓库地址：<https://github.com/wenyinos/ZenTaoPMS>
 
 ## 常用开发命令
 

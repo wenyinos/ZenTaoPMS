@@ -184,6 +184,7 @@ $uid = uniqid('');
                 $placeholder.css('pointerEvents', 'none');
                 $placeholder.click(function(){frame.doc.body.focus()});
                 if(frame.html() != '') $placeholder.hide();
+                if(window.ztTheme && window.ztTheme.syncKindEditor) window.ztTheme.syncKindEditor(this.edit.doc);
             },
             afterFocus: function()
             {

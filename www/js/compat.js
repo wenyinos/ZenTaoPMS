@@ -154,4 +154,298 @@
                 : html;
         };
     }
+
+    /* ==========================================================================
+     * 五、触屏二级下拉菜单兼容 & progress-pie 随主题重绘
+     * ========================================================================== */
+    $(function()
+    {
+        $(document).on('click', '.dropdown-submenu > a', function(e)
+        {
+            var $li = $(this).parent();
+            if($li.children('.dropdown-menu').length)
+            {
+                e.preventDefault();
+                e.stopPropagation();
+                $li.siblings('.dropdown-submenu.open').removeClass('open');
+                $li.toggleClass('open');
+            }
+        });
+
+        /* 消除 Chrome 130+ 关闭 ZUI Modal 时的 aria-hidden 焦点冲突警告 */
+        $(document).on('show.zui.modal', '.modal', function()
+        {
+            $(this).find('button.close[aria-hidden="true"]').removeAttr('aria-hidden');
+        });
+        $(document).on('hide.zui.modal', '.modal', function()
+        {
+            var active = document.activeElement;
+            if(active && this.contains(active) && typeof active.blur === 'function')
+            {
+                active.blur();
+            }
+        });
+
+        $(document).on('zt:themechange', function()
+        {
+            $.themeColor = null;
+            if(!$.fn.progressPie) return;
+            $('.progress-pie').each(function()
+            {
+                var $el = $(this);
+                var $canvas = $el.find('canvas');
+                if(!$canvas.length) return;
+                $el.removeData('zui.progressPie');
+                var w = $canvas.attr('width') || 120;
+                var h = $canvas.attr('height') || 120;
+                $canvas.replaceWith('<canvas width="' + w + '" height="' + h + '"></canvas>');
+                $el.progressPie();
+            });
+        });
+
+        /* ======================================================================
+         * 六、移动端宽列表卡片化阅读视图（零 PHP 模板改动、支持一键切回原表）
+         * ====================================================================== */
+        (function initMobileCardTables()
+        {
+            var STORE_KEY = 'wenyin-mobile-list-view';
+            var TITLE_RE  = /^(名称|标题|真实姓名|主题|产品名称|项目名称|用例标题|Bug标题|需求名称|任务名称|Name|Title|Subject|Real Name)$/i;
+
+            function readViewMode()
+            {
+                try { return localStorage.getItem(STORE_KEY) === 'table' ? 'table' : 'card'; }
+                catch(e) { return 'card'; }
+            }
+
+            function saveViewMode(mode)
+            {
+                try { localStorage.setItem(STORE_KEY, mode); } catch(e) {}
+            }
+
+            function applyViewMode(mode)
+            {
+                $('.wy-card-capable').each(function()
+                {
+                    var $wrap = $(this);
+                    $wrap.toggleClass('wy-card-mode', mode === 'card')
+                         .toggleClass('wy-table-mode', mode === 'table');
+                    $wrap.find('.wy-view-btn').each(function()
+                    {
+                        var isAct = $(this).data('wy-view') === mode;
+                        $(this).toggleClass('is-active', isAct)
+                               .attr('aria-pressed', isAct ? 'true' : 'false');
+                    });
+                });
+            }
+
+            function isCellEmpty($td, cls)
+            {
+                var txt = ($td.text() || '').replace(/[\s\u00a0\u200b]+/g, '');
+                if(cls === 'wy-card-badge')
+                {
+                    return txt.length === 0 || txt === '0';
+                }
+                if(txt.length > 0 && txt !== '-' && txt !== '--' && txt !== '0000-00-00') return false;
+                if($td.find('input, button, select, img, .icon, .label-pri, .label-severity, .label-dot').length) return false;
+                return true;
+            }
+
+            function enhanceContainer($wrap)
+            {
+                if($wrap.data('wyCardReady')) return;
+                if($wrap.closest('.datatable, #kanban, .block-flowchart').length) return;
+
+                var $table = $wrap.children('table.table').first();
+                if(!$table.length) return;
+                if($table.is('.table-form, .table-data, .pivot-table, .datatable-origin, .table-steps, [data-wy-nocard]')) return;
+
+                var $ths = $table.find('> thead > tr').first().children('th');
+                if($ths.length < 5) return;
+
+                var labels = [];
+                var sortItems = [];
+                $ths.each(function(idx)
+                {
+                    var $th = $(this);
+                    var raw = $.trim($th.text().replace(/\s+/g, ' '));
+                    labels[idx] = raw;
+
+                    var $sortLink = $th.find('a[href]').first();
+                    if($sortLink.length && raw)
+                    {
+                        var href = $sortLink.attr('href');
+                        if(href && href.indexOf('javascript:') !== 0)
+                        {
+                            var dir = '';
+                            if($sortLink.hasClass('sort-up')) dir = ' ↑';
+                            else if($sortLink.hasClass('sort-down')) dir = ' ↓';
+                            sortItems.push({ text: raw + dir, href: href, active: !!dir });
+                        }
+                    }
+                });
+
+                var hasCheckAll = $table.find('> thead .check-all').length > 0;
+
+                $table.find('> tbody > tr').each(function()
+                {
+                    var $tr = $(this);
+                    if($tr.hasClass('group-header') || $tr.children('td[colspan]').length) return;
+                    var $tds = $tr.children('td');
+                    if($tds.length < 3) return;
+
+                    var hasTitle = false;
+                    $tds.each(function(idx)
+                    {
+                        var $td = $(this);
+                        var $th = $ths.eq(idx);
+                        var label = labels[idx] || '';
+                        if(label) $td.attr('data-label', label);
+
+                        var cls = '';
+                        if($td.hasClass('c-id') || $th.hasClass('c-id') || $th.hasClass('w-id') || (idx === 0 && ($td.find('input[type="checkbox"]').length || /^(ID|编号|#)$/i.test(label))))
+                        {
+                            cls = 'wy-card-id';
+                        }
+                        else if($td.hasClass('c-pri') || $td.hasClass('c-severity') || $th.hasClass('c-pri') || $th.hasClass('c-severity'))
+                        {
+                            cls = 'wy-card-badge';
+                        }
+                        else if($td.hasClass('c-status') || $td.hasClass('c-stage') || $th.hasClass('c-status') || $th.hasClass('c-stage'))
+                        {
+                            cls = 'wy-card-status';
+                        }
+                        else if($td.hasClass('c-actions') || $th.hasClass('c-actions') || /actions/.test($th.attr('class') || ''))
+                        {
+                            cls = 'wy-card-actions';
+                        }
+                        else if(!hasTitle && ($td.hasClass('c-name') || $td.hasClass('c-title') || $th.hasClass('c-name') || $th.hasClass('c-title') || TITLE_RE.test(label)))
+                        {
+                            cls = 'wy-card-title';
+                            hasTitle = true;
+                        }
+                        else
+                        {
+                            cls = 'wy-card-field';
+                        }
+                        $td.addClass(cls);
+
+                        if((cls === 'wy-card-field' || cls === 'wy-card-badge') && isCellEmpty($td, cls))
+                        {
+                            $td.addClass('wy-cell-empty');
+                        }
+                    });
+
+                    /* 若既无复选框又无有效优先级徽章，将 ID/标题/状态合排在同一行，消除顶行空白 */
+                    var hasCheck = $tr.find('td.wy-card-id input[type="checkbox"]').length > 0;
+                    var hasBadge = $tr.find('td.wy-card-badge').not('.wy-cell-empty').length > 0;
+                    if(!hasCheck && !hasBadge)
+                    {
+                        $tr.addClass('wy-card-inline-head');
+                    }
+                });
+
+                /* 构造仅移动端可见的列表快捷工具条（全选 / 排序 / 卡片↔表格切换） */
+                var $bar = $('<div class="wy-mobile-list-bar"></div>');
+                var $left = $('<div class="wy-mlbar-left"></div>');
+
+                if(hasCheckAll)
+                {
+                    var $selBtn = $('<button type="button" class="wy-mlbar-btn js-wy-card-checkall">全选</button>');
+                    $selBtn.on('click', function()
+                    {
+                        var $realAll = $table.find('> thead .check-all').first();
+                        var $footerAll = $wrap.find('.table-footer .check-all').first();
+                        if($footerAll.length) $footerAll.trigger('click');
+                        else if($realAll.length) $realAll.trigger('click');
+                        setTimeout(function()
+                        {
+                            var checked = $realAll.hasClass('checked') || $footerAll.hasClass('checked');
+                            $selBtn.toggleClass('is-active', checked);
+                        }, 30);
+                    });
+                    $left.append($selBtn);
+                }
+
+                if(sortItems.length)
+                {
+                    var $sortWrap = $('<div class="dropdown wy-mlbar-sort"></div>');
+                    var $sortBtn  = $('<button type="button" class="wy-mlbar-btn" data-toggle="dropdown">排序 <span class="caret"></span></button>');
+                    var $sortMenu = $('<ul class="dropdown-menu"></ul>');
+                    for(var i = 0; i < sortItems.length; i++)
+                    {
+                        var it = sortItems[i];
+                        var $li = $('<li></li>').toggleClass('active', it.active);
+                        $('<a></a>').attr('href', it.href).text(it.text).appendTo($li);
+                        $sortMenu.append($li);
+                    }
+                    $sortWrap.append($sortBtn, $sortMenu);
+                    $left.append($sortWrap);
+                }
+
+                var $right = $('<div class="wy-mlbar-seg" role="group" aria-label="列表视图切换">' +
+                    '<button type="button" class="wy-view-btn" data-wy-view="card">卡片</button>' +
+                    '<button type="button" class="wy-view-btn" data-wy-view="table">表格</button>' +
+                    '</div>');
+                $right.on('click', '.wy-view-btn', function()
+                {
+                    var next = $(this).data('wy-view') === 'table' ? 'table' : 'card';
+                    saveViewMode(next);
+                    applyViewMode(next);
+                });
+
+                if(hasCheckAll || sortItems.length)
+                {
+                    $bar.append($left, $right);
+                }
+                else
+                {
+                    $bar.addClass('wy-mlbar-compact').append($right);
+                }
+                $table.before($bar);
+
+                $wrap.addClass('wy-card-capable').data('wyCardReady', true);
+            }
+
+            $('.main-table').each(function(){ enhanceContainer($(this)); });
+            applyViewMode(readViewMode());
+
+            /* 同步表头/行复选框选中样式 */
+            $(document).on('change', '.wy-card-capable tbody input[type="checkbox"]', function()
+            {
+                $(this).closest('tr').toggleClass('checked', this.checked);
+            });
+        })();
+
+        /* 移动端侧栏（产品线 / 模块 / 部门树）点击 #sidebarHeader 胶囊展开或收起 */
+        (function initMobileSidebarToggle()
+        {
+            var $header = $('#sidebarHeader');
+            var $sidebar = $('#sidebar');
+            if(!$header.length || !$sidebar.length) return;
+
+            $header.addClass('wy-sidebar-trigger').attr({
+                role: 'button',
+                tabindex: '0',
+                'aria-expanded': 'false'
+            });
+
+            function toggle(e)
+            {
+                if($(window).width() > 1279) return;
+                if($(e.target).closest('a').length) return;
+                var open = !$sidebar.hasClass('wy-mobile-open');
+                $sidebar.toggleClass('wy-mobile-open', open);
+                $header.toggleClass('is-open', open).attr('aria-expanded', open ? 'true' : 'false');
+            }
+
+            $header.on('click', toggle).on('keydown', function(e)
+            {
+                if(e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32)
+                {
+                    e.preventDefault();
+                    toggle(e);
+                }
+            });
+        })();
+    });
 })(jQuery);

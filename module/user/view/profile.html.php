@@ -27,6 +27,10 @@
 
   <table class='table table-borderless table-data'>
     <tr>
+      <th class='w-100px'><?php echo $lang->user->avatar;?></th>
+      <td><img class='wy-avatar-preview' src='<?php echo commonModel::getAvatarUrl(isset($user->avatar) ? $user->avatar : '');?>' alt='' /></td>
+    </tr>
+    <tr>
       <th class='w-100px'><?php echo $lang->user->dept;?></th>
       <td>
       <?php

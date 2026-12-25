@@ -162,10 +162,11 @@ $lang->exportTypeList['selected'] = 'Selected';
 $lang->lang = 'Language';
 
 /* 风格列表。*/
-$lang->theme                = 'Theme';
-$lang->themes['wenyin']     = 'WenYin';
-$lang->themes['lightblue']  = 'Bright Blue';
-$lang->themes['blackberry'] = 'Blackberry';
+$lang->theme            = 'Theme';
+$lang->themes['purple'] = 'Purple';
+$lang->themes['ocean']  = 'Ocean Blue';
+$lang->themes['forest'] = 'Forest Green';
+$lang->themes['amber']  = 'Warm Amber';
 
 /* 首页菜单设置。*/
 $lang->index = new stdclass();

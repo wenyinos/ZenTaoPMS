@@ -90,7 +90,12 @@ js::set('confirmDelete', $lang->user->confirmDelete);
             <?php printf('%03d', $user->id);?>
             <?php endif;?>
           </td>
-          <td><?php if(!common::printLink('user', 'view', "account=$user->account", $user->realname, '', "title='$user->realname'")) echo $user->realname;?></td>
+          <td>
+            <?php
+            $userAvatarImg = "<img class='wy-avatar-inline' src='" . commonModel::getAvatarUrl(isset($user->avatar) ? $user->avatar : '') . "' alt='' />";
+            if(!common::printLink('user', 'view', "account=$user->account", $userAvatarImg . $user->realname, '', "title='$user->realname'")) echo $userAvatarImg . $user->realname;
+            ?>
+          </td>
           <td><?php echo $user->account;?></td>
           <td class="w-90px" title='<?php echo zget($lang->user->roleList, $user->role, '');?>'><?php echo zget($lang->user->roleList, $user->role, '');?></td>
           <td class="c-url" title="<?php echo $user->email;?>"><?php echo html::mailto($user->email);?></td>

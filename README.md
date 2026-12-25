@@ -1,8 +1,8 @@
-# WenYinOS ZenTaoPMS 9.11.1
+# WenYinOS ZenTaoPMS 9.12.0
 
 English | [简体中文](README.zh-CN.md)
 
-> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.11.1` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization (see below).
+> **Unofficial build** — this is a community fork maintained by the [WenYin Open Source Community](https://github.com/wenyinos/ZenTaoPMS). Version `9.12.0` does not correspond to any official ZenTao release: it means ZenTao **9.8.3** core with the **10.1** interface ported on top, plus the **22.6** feature ports, four orthogonal light/dark themes & custom avatars, security hardening, and PHP 8.5 / InnoDB / utf8mb4 modernization (see below).
 >
 > **Maintenance status (2026-10-27)**: 9.10.x has been merged into `main` and is now the maintained line; `9.9.x` is end-of-life and no longer receives fixes. Historical versions remain available as tags/releases.
 
@@ -14,7 +14,7 @@ Two upstream generations are combined here:
 - **Core & business logic**: ZenTao **9.8.3** — unchanged, feature-frozen. All modules keep their original behaviour.
 - **Interface layer**: ZenTao **10.1** — application skeleton (`module/common/view/` header/footer), page templates, skin base (ZUI 1.8.1) and the WenYin purple theme, plus a compatibility layer (`www/theme/default/compat.css`, `www/js/compat.js`) that keeps legacy pages rendering correctly.
 
-Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **Blackberry**.
+Themes (4 styles × light/dark = 8 combinations, zero external dependencies): **Purple** (`purple`, default), **Ocean** (`ocean`), **Forest** (`forest`), and **Amber** (`amber`); legacy cookie names (`wenyin`/`lightblue`/`blackberry`) map automatically.
 
 ## Key Capabilities
 - Product management: stories, plans, releases
@@ -22,6 +22,15 @@ Themes registered in this build: **WenYin** (purple, default), **LightBlue**, **
 - QA management: bugs, test cases, test tasks
 - Document and knowledge management
 - User, organization, and daily collaboration support
+
+## What's New (9.11.1 → 9.12.0)
+
+> Adds the **4×2 orthogonal light/dark theme system**, **custom user avatars**, **desktop 4-slot flex header with highlighted search box**, and **comprehensive mobile adaptation** (card list view, redesigned statistic/overview blocks, collapsible sidebar pill). No database schema changes; MCP client stays at `0.7.0`. Full details: [doc/release-notes/9.12.0.md](doc/release-notes/9.12.0.md).
+
+- **Four orthogonal light/dark themes**: `purple` (default), `ocean`, `forest`, `amber`, with one-click light/dark toggle and `prefers-color-scheme` support; adds `www/theme/default/base.css`, `www/theme/wenyin-themes.css`, `www/js/wenyin-themes.js` covering modules, charts, kanban, login, modal iframes, and third-party editors.
+- **Custom avatars**: adds a unified default SVG avatar and upload/reset endpoints (GD center-cropped `256×256` PNG, ≤2MB) in both **My → Profile** and **Company → Edit User**, synced across the header, dropdown, and user lists.
+- **Header & UX polish**: desktop 4-slot flex header with highlighted search pill; removes duplicate theme controls from the user dropdown; password change redirects straight to SSO profile; fixes Modal `aria-hidden` focus warning.
+- **Mobile adaptation**: refined header/sub-header without `.angle-btn` chevrons; viewport-clamped user dropdown; default card view with `Card | Table` toggle on wide lists; redesigned product/project/QA statistic & overview blocks; collapsible `#sidebarHeader` pill (collapsed by default); `overflow-x: clip` and touch-safe dashboard sorting.
 
 ## What's New (9.11.0 → 9.11.1)
 

@@ -47,19 +47,24 @@
 <script>
 function initBurnChar()
 {
-    var themePrimaryColor = $.getThemeColor('primary');
+    var p = (window.ztTheme && window.ztTheme.getPalette) ? window.ztTheme.getPalette() : null;
+    var themePrimaryColor = (p && p.primary) || $.getThemeColor('primary');
+    var refColor = (p && p.chartRef) || '#D8D8D8';
+    var pointFill = (p && p.surfaceBg) || '#fff';
+    var areaColor = (p && p.chartArea) || 'rgba(0,106,241, .07)';
+    var axisColor = (p && p.chartAxis) || '#838A9D';
     var data =
     {
         labels: <?php echo json_encode($chartData['labels'])?>,
         datasets: [
         {
             label: "<?php echo $lang->project->charts->burn->graph->reference;?>",
-            color: "#F1F1F1",
-            pointColor: '#D8D8D8',
-            pointStrokeColor: '#D8D8D8',
-            pointHighlightStroke: '#D8D8D8',
+            color: refColor,
+            pointColor: refColor,
+            pointStrokeColor: refColor,
+            pointHighlightStroke: refColor,
             fillColor: 'transparent',
-            pointHighlightFill: '#fff',
+            pointHighlightFill: pointFill,
             data: <?php echo $chartData['baseLine']?>
         },
         {
@@ -68,13 +73,17 @@ function initBurnChar()
             pointStrokeColor: themePrimaryColor,
             pointHighlightStroke: themePrimaryColor,
             pointColor: themePrimaryColor,
-            fillColor: 'rgba(0,106,241, .07)',
-            pointHighlightFill: '#fff',
+            fillColor: areaColor,
+            pointHighlightFill: pointFill,
             data: <?php echo $chartData['burnLine']?>
         }]
     };
 
-    var burnChart = $("#burnCanvas").lineChart(data,
+    var $canvas = $("#burnCanvas");
+    var oldChart = $canvas.data('zui.lineChart');
+    if(oldChart && oldChart.destroy) { try { oldChart.destroy(); } catch(e) {} }
+    $canvas.removeData('zui.lineChart');
+    var burnChart = $canvas.lineChart(data,
     {
         pointDotStrokeWidth: 2,
         pointDotRadius: 3,
@@ -84,12 +93,14 @@ function initBurnChar()
         scaleShowBeyondLine: false,
         responsive: true,
         bezierCurve: false,
-        scaleFontColor: '#838A9D',
+        scaleFontColor: axisColor,
+        scaleGridLineColor: (p && p.chartGrid) || 'rgba(0,0,0,.05)',
         tooltipXPadding: 10,
         tooltipYPadding: 10,
         multiTooltipTitleTemplate: '<%= label %> <?php echo $lang->project->workHour;?> /h',
         multiTooltipTemplate: "<%if (datasetLabel){%><%=datasetLabel%>: <%}%><%= value %>",
     });
 }
+$(document).on('zt:themechange', function(){ if(typeof initBurnChar === 'function') initBurnChar(); });
 </script>
 <?php include '../../common/view/footer.html.php';?>

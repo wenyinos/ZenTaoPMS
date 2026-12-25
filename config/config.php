@@ -19,7 +19,7 @@ if(!class_exists('config')){
 if(!function_exists('getWebRoot')){function getWebRoot(){}}
 
 /* 基本设置。Basic settings. */
-$config->version    = '9.11.1';              // WenYinOS ZenTaoPMS 版本（社区定制版，上游无此版本号）。The WenYinOS ZenTaoPMS build number (community fork, not an upstream release).
+$config->version    = '9.12.0';              // WenYinOS ZenTaoPMS 版本（社区定制版，上游无此版本号）。The WenYinOS ZenTaoPMS build number (community fork, not an upstream release).
 $config->charset    = 'UTF-8';              // ZenTaoPHP的编码。 The encoding of ZenTaoPHP.
 $config->cookieLife = time() + 2592000;     // Cookie的生存时间。The cookie life time.
 $config->timezone   = 'Asia/Shanghai';      // 时区设置。        The time zone setting, for more see http://www.php.net/manual/en/timezones.php.
@@ -35,7 +35,7 @@ $config->sessionVar  = 'zentaosid';         // 请求类型为GET：session变�
 $config->views       = ',html,json,';       // 支持的视图类型。                       Supported view formats.
 
 /* 支持的主题和语言。Supported thems and languages. */
-$config->themes['default'] = 'wenyin';
+$config->themes['default'] = 'purple';
 $config->langs['zh-cn']    = '简体';
 $config->langs['zh-tw']    = '繁體';
 $config->langs['en']       = 'English';
@@ -47,7 +47,7 @@ $config->devicePrefix['mhtml'] = '';
 $config->default = new stdclass();
 $config->default->view   = 'html';        //默认视图。 Default view.
 $config->default->lang   = 'en';          //默认语言。 Default language.
-$config->default->theme  = 'wenyin';   //默认主题。 Default theme.
+$config->default->theme  = 'purple';   //默认主题。 Default theme.
 $config->default->module = 'index';       //默认模块。 Default module.
 $config->default->method = 'index';       //默认方法。 Default method.
 

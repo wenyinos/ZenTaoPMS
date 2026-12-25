@@ -248,7 +248,7 @@ class commonModel extends model
             if(!$isGuest)
             {
                 echo '<li>' . html::a(helper::createLink('my', 'profile', '', '', true), $lang->profile, '', "class='iframe' data-width='600'") . '</li>';
-                echo '<li>' . html::a(helper::createLink('my', 'changepassword', '', '', true), $lang->changePassword, '', "class='iframe' data-width='500'") . '</li>';
+                echo '<li>' . html::a(helper::createLink('my', 'changepassword'), $lang->changePassword) . '</li>';
 
                 echo "<li class='divider'></li>";
             }
@@ -418,16 +418,40 @@ class commonModel extends model
      * @access public
      * @return void
      */
+    /**
+     * Get safe user avatar URL with unified default fallback.
+     *
+     * @param  string $avatar
+     * @static
+     * @access public
+     * @return string
+     */
+    public static function getAvatarUrl($avatar = '')
+    {
+        global $app;
+        $webRoot = $app->getWebRoot();
+        $wwwRoot = $app->getWwwRoot();
+        $default = $webRoot . 'theme/default/images/main/default-avatar.svg';
+
+        $avatar = trim((string)$avatar);
+        if($avatar !== '' and preg_match('/^[a-zA-Z0-9._-]{1,30}$/', $avatar) and is_file($wwwRoot . 'data/upload/avatar/' . $avatar))
+        {
+            return $webRoot . 'data/upload/avatar/' . $avatar;
+        }
+        return $default;
+    }
+
     public static function printUserBar()
     {
         global $lang, $app;
 
         if(isset($app->user))
         {
-            $isGuest = $app->user->account == 'guest';
+            $isGuest   = $app->user->account == 'guest';
+            $avatarUrl = self::getAvatarUrl(isset($app->user->avatar) ? $app->user->avatar : '');
 
             echo "<a class='dropdown-toggle' data-toggle='dropdown'>";
-            echo "<div class='avatar avatar-sm bg-secondary avatar-circle'>" . strtoupper($app->user->account[0]) . "</div>\n";
+            echo "<div class='avatar avatar-sm avatar-circle wy-avatar-box'><img class='wy-avatar-img js-current-user-avatar' src='{$avatarUrl}' alt='' /></div>\n";
             echo "<span class='user-name'>" . (empty($app->user->realname) ? $app->user->account : $app->user->realname) . '</span>';
             echo "<span class='caret'></span>";
             echo '</a>';
@@ -436,23 +460,15 @@ class commonModel extends model
             {
                 echo '<li class="user-profile-item">';
                 echo "<a href='". helper::createLink('my', 'profile', '', '', true) . "' class='iframe" . (!empty($app->user->role) && isset($lang->user->roleList[$app->user->role]) ? '' : ' no-role') . "' data-width='600'>";
-                echo "<div class='avatar avatar bg-secondary avatar-circle'>" . strtoupper($app->user->account[0]) . "</div>\n";
+                echo "<div class='avatar avatar-lg avatar-circle wy-avatar-box'><img class='wy-avatar-img js-current-user-avatar' src='{$avatarUrl}' alt='' /></div>\n";
                 echo '<div class="user-profile-name">' . (empty($app->user->realname) ? $app->user->account : $app->user->realname) . '</div>';
                 if(isset($lang->user->roleList[$app->user->role])) echo '<div class="user-profile-role">' . $lang->user->roleList[$app->user->role] . '</div>';
                 echo '</a></li><li class="divider"></li>';
                 echo '<li>' . html::a(helper::createLink('my', 'profile', '', '', true), $lang->profile, '', "class='iframe' data-width='600'") . '</li>';
-                echo '<li>' . html::a(helper::createLink('my', 'changepassword', '', '', true), $lang->changePassword, '', "class='iframe' data-width='500'") . '</li>';
+                echo '<li>' . html::a(helper::createLink('my', 'changepassword'), $lang->changePassword) . '</li>';
 
                 echo "<li class='divider'></li>";
             }
-
-            echo "<li class='dropdown-submenu'>";
-            echo "<a href='javascript:;'>" . $lang->theme . "</a><ul class='dropdown-menu pull-left'>";
-            foreach($app->lang->themes as $key => $value)
-            {
-                echo "<li " . ($app->cookie->theme == $key ? "class='selected'" : '') . "><a href='javascript:selectTheme(\"$key\");' data-value='" . $key . "'>" . $value . "</a></li>";
-            }
-            echo '</ul></li>';
 
             echo "<li class='dropdown-submenu'>";
             echo "<a href='javascript:;'>" . $lang->lang . "</a><ul class='dropdown-menu pull-left'>";

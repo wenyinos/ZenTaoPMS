@@ -162,10 +162,11 @@ $lang->exportTypeList['selected'] = '選中記錄';
 $lang->lang = 'Language';
 
 /* 風格列表。*/
-$lang->theme                = '主題';
-$lang->themes['wenyin']     = 'WenYin';
-$lang->themes['lightblue']  = '亮藍';
-$lang->themes['blackberry'] = '黑莓';
+$lang->theme            = '主題';
+$lang->themes['purple'] = '紫韻';
+$lang->themes['ocean']  = '晴空藍韻';
+$lang->themes['forest'] = '竹影青松';
+$lang->themes['amber']  = '素墨暖紙';
 
 /* 首頁菜單設置。*/
 $lang->index = new stdclass();

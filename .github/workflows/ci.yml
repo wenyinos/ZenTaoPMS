@@ -54,7 +54,7 @@ jobs:
       - name: Archive safety check
         run: |
           set -euo pipefail
-          if git archive --format=tar HEAD | tar -tf - | grep -E '^(www/data/upload/1/|(www/ok\.txt|www/ioncube\.php|404\.html\.back|config/my\.php|module/mcp/\.env|module/user/ext/\.env|zentao-mcp-py/\.env)$)'; then
+          if git archive --format=tar HEAD | tar -tf - | grep -E '^(www/data/upload/(1|avatar)/|(www/ok\.txt|www/ioncube\.php|404\.html\.back|config/my\.php|module/mcp/\.env|module/user/ext/\.env|zentao-mcp-py/\.env)$)'; then
             echo "ERROR: Forbidden file found in release archive!"
             exit 1
           fi

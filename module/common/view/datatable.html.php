@@ -3,7 +3,7 @@
 <?php css::import($jsRoot . 'datatable/min.css'); ?>
 <?php if(!empty($lang->datatable)):?>
 <style>
-.datatable .table>tbody>tr.active>td.col-hover, .datatable .table>tbody>tr.active.hover>td {background-color: #f3eed8 !important;}
+.datatable .table>tbody>tr.active>td.col-hover, .datatable .table>tbody>tr.active.hover>td {background-color: var(--zt-active-row-bg, #f3eed8) !important;}
 .datatable {margin-bottom: 0;}
 .datatable .table>tbody>tr>td, .datatable .table>thead>tr>th {line-height: 30px; padding-top: 3px; padding-bottom: 3px; height: 40px; vertical-align: middle; white-space: nowrap;}
 .datatable .table>tbody>tr.hover {box-shadow: none!important;}
@@ -11,7 +11,7 @@
 .datatable .fixed-left .table-children {border-right: none;}
 .datatable .flexarea .table-children,
 .datatable .fixed-right .table-children {border-left: none;}
-.datatable tr.hover td.c-actions .more {display: block; background-color: #ebf2f9}
+.datatable tr.hover td.c-actions .more {display: block; background-color: var(--zt-hover-bg, #ebf2f9)}
 .datatable .fixed-left .table,
 .datatable .flexarea .table,
 .datatable .flexarea tbody > tr.checked,
@@ -30,7 +30,7 @@
 .datatable .fixed-right tbody>tr>td {padding-left: 5px!important;}
 .datatable .c-actions {white-space: nowrap;}
 .datatable.head-fixed {padding-top: 41px;}
-.datatable .table>thead>tr>th.col-hover {background: rgba(0,0,0,.075);}
+.datatable .table>thead>tr>th.col-hover {background: var(--zt-hover-bg, rgba(0,0,0,.075));}
 </style>
 <script> 
 <?php $datatableId = $this->moduleName . ucfirst($this->methodName);?>

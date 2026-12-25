@@ -599,4 +599,41 @@ class my extends control
         }
     }
 
+    /**
+     * AJAX: Upload current logged-in user's avatar.
+     *
+     * @access public
+     * @return void
+     */
+    public function ajaxUploadAvatar()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $this->loadModel('user');
+        if($_SERVER['REQUEST_METHOD'] !== 'POST' or !$this->user->isLogon() or $this->app->user->account == 'guest' or empty($this->app->user->id))
+        {
+            http_response_code(403);
+            die(json_encode(array('result' => 'fail', 'message' => '请先登录后再操作')));
+        }
+        $file = isset($_FILES['avatar']) ? $_FILES['avatar'] : null;
+        die(json_encode($this->user->saveAvatar($this->app->user->id, $file)));
+    }
+
+    /**
+     * AJAX: Reset current logged-in user's avatar to default.
+     *
+     * @access public
+     * @return void
+     */
+    public function ajaxResetAvatar()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $this->loadModel('user');
+        if($_SERVER['REQUEST_METHOD'] !== 'POST' or !$this->user->isLogon() or $this->app->user->account == 'guest' or empty($this->app->user->id))
+        {
+            http_response_code(403);
+            die(json_encode(array('result' => 'fail', 'message' => '请先登录后再操作')));
+        }
+        die(json_encode($this->user->resetAvatar($this->app->user->id)));
+    }
+
 }

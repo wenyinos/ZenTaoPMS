@@ -54,6 +54,7 @@ function initUeditor(afterInit)
             ueditor.addListener('ready', function()
             {
                 $('#' + editorID).find('.edui-editor').css('z-index', '5');
+                if(window.ztTheme && window.ztTheme.syncKindEditor) window.ztTheme.syncKindEditor(ueditor.document);
             });
         }
     });

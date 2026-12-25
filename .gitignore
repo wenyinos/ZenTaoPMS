@@ -1,6 +1,7 @@
 config/my.php
 tmp/
 www/data/upload/1/
+www/data/upload/avatar/
 module/user/ext/.env
 module/mcp/.env
 zentao-mcp-py/.env

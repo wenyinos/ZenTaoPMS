@@ -44,15 +44,16 @@ jQuery.fn.projectLine = function(setting)
             if($.zui.browser.ie == 8) G_vmlCanvasManager.initElement(canvas[0]);
         }
         canvas.attr('width', width).attr('height',height);
+        var p = (window.ztTheme && window.ztTheme.getPalette) ? window.ztTheme.getPalette() : null;
         $e.data('projectLineChart', new Chart(canvas[0].getContext("2d")).Line(
         {
             labels : values,
             datasets: 
             [{
-                fillColor : $.getThemeColor('pale') || 'rgba(0,0,255,0.25)',
-                strokeColor : 'rgba(0,0,255,1)',
-                pointColor : $.getThemeColor('primary') || 'rgba(255,136,0,1)',
-                pointStrokeColor : '#fff',
+                fillColor : (p && p.chartArea) || $.getThemeColor('pale') || 'rgba(0,0,255,0.25)',
+                strokeColor : (p && p.primary) || $.getThemeColor('primary') || 'rgba(0,0,255,1)',
+                pointColor : (p && p.primary) || $.getThemeColor('primary') || 'rgba(255,136,0,1)',
+                pointStrokeColor : (p && p.surfaceBg) || '#fff',
                 data : values
             }]
         },
@@ -67,4 +68,5 @@ jQuery.fn.projectLine = function(setting)
 }
 
 $(function(){$('.projectline').projectLine();});
+$(document).on('zt:themechange', function(){$('.projectline').projectLine();});
 </script>

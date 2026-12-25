@@ -164,8 +164,8 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 #defaultMenu>.actions>a>i,#searchResult ul>li>a>i{font-size:14px;display:inline-block;margin-right:5px}
 #searchResult ul>li>a.closed,#searchResult ul>li>a.done{color:#808080}
 #defaultMenu>div{padding-top:6px}
-#wrap .outer{position:relative;text-align:left;background:#fff;border:1px solid #cfcfcf;-webkit-box-shadow:0 1px 5px rgba(0,0,0,0.1);box-shadow:0 1px 5px rgba(0,0,0,0.1);padding:20px}
-#featurebar{margin:-20px -20px 20px;padding:8px 10px 7px;font-size:14px;background:#f8fafe;border-bottom:1px solid #ddd;line-height:30px;min-height:46px;min-height:30px\0}
+#wrap .outer{position:relative;text-align:left;background:var(--zt-surface-bg,#fff);border:1px solid var(--zt-border-soft,#cfcfcf);-webkit-box-shadow:0 1px 5px rgba(0,0,0,0.1);box-shadow:0 1px 5px rgba(0,0,0,0.1);padding:20px}
+#featurebar{margin:-20px -20px 20px;padding:8px 10px 7px;font-size:14px;background:var(--zt-surface-warm,#f8fafe);border-bottom:1px solid var(--zt-border-soft,#ddd);line-height:30px;min-height:46px;min-height:30px\0}
 #featurebar:after,#featurebar:before{content:' ';display:table}
 #featurebar:after{clear:both}
 #featurebar .heading{float:left;padding:0 5px;color:#666}
@@ -201,7 +201,7 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 .sub-featurebar>.nav>li>a{padding:5px 4px}
 .sub-featurebar>.nav>li.active>a{color:#333;font-weight:bold}
 #featurebar.with-sub>.nav>li.active>a{border:1px solid #ddd;position:relative;border-bottom:0;background:#fff;padding:2px 15px 5px}
-#titlebar{margin:-20px -20px 20px;background:#f8fafe;border-bottom:1px solid #e5e5e5;min-height:46px;min-height:20px\0;padding:13px 20px;vertical-align:bottom;position:relative}
+#titlebar{margin:-20px -20px 20px;background:var(--zt-surface-warm,#f8fafe);border-bottom:1px solid var(--zt-border-soft,#e5e5e5);min-height:46px;min-height:20px\0;padding:13px 20px;vertical-align:bottom;position:relative}
 .body-modal #titlebar{margin:0}
 #titlebar>.heading{font-size:14px;line-height:20px;font-weight:bold}
 #titlebar>.heading>i{display:none}
@@ -225,7 +225,7 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 #featurebar>.actions .btn:hover,#titlebar>.actions .btn:hover,.main>.actions .btn:hover{background:#ddd\0;border-color:#ddd\0;color:#333\0}
 #featurebar>.actions .btn.btn-primary,#titlebar>.actions .btn.btn-primary,.main>.actions .btn.btn-primary{border-color:#103152\0;background:#1a4f85\0;padding:4px 8px\0;color:#e5e5e5}
 #featurebar>.actions .btn.btn-primary:hover,#titlebar>.actions .btn.btn-primary:hover,.main>.actions .btn.btn-primary:hover{background:#133b63\0;border-color:#0c243c\0;color:#fff}
-.outer .table{margin-bottom:0;border:1px solid #ddd}
+.outer .table{margin-bottom:0;border:1px solid var(--zt-border-soft,#ddd)}
 .outer .table.with-border thead>tr>th:first-child,.outer .table.with-border tfoot>tr>td:first-child,.outer .table.with-border tbody>tr>td:first-child{border-left:1px solid #ddd}
 .outer .table.with-border thead>tr>th:last-child,.outer .table.with-border tfoot>tr>td:last-child,.outer .table.with-border tbody>tr>td:last-child{border-right:1px solid #ddd}
 .outer .table.with-border>*:first-child>tr:first-child>th{border-top:1px solid #ddd}
@@ -244,7 +244,7 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 .outer .table tfoot td{border-top:1px solid #ddd}
 .outer .table tfoot .form-control{padding:1px 8px;height:30px}
 .outer .table tfoot .btn{padding:2px 6px;font-size:13px;line-height:20px;border:0}
-.outer .table tfoot .btn:not(.btn-primary){background-color:#fafafa;color:#036}
+.outer .table tfoot .btn:not(.btn-primary){background-color:var(--zt-surface-warm,#fafafa);color:var(--zt-link,#036)}
 .outer .table tfoot .btn>i{display:inline-block;margin-right:1px;opacity:.8}
 .outer .table tfoot .datepicker-wrapper:before{top:5px}
 .outer .table tfoot .form-control.form-date{width:110px}
@@ -253,9 +253,9 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 .outer .table tfoot .chosen-container-single .chosen-single abbr{top:4px}
 .outer .table tfoot .pager{margin:-3px 0}
 .table .cell-id{text-align:left;padding-left:12px!important}
-.outer .table tbody td>a:visited,#crumbs>a:visited,.side>a:visited{color:#551a8b}
-#querybox{margin:5px 0 -7px;background-color:#fff;height:0;position:relative;z-index:1000;overflow:visible;display:none;float:left;width:100%}
-#querybox form{padding:10px;border-top:1px solid #ddd;margin:0 -10px}
+.outer .table tbody td>a:visited,#crumbs>a:visited,.side>a:visited{color:var(--zt-link,#551a8b)}
+#querybox{margin:5px 0 -7px;background-color:var(--zt-surface-warm,#fff);height:0;position:relative;z-index:1000;overflow:visible;display:none;float:left;width:100%}
+#querybox form{padding:10px;border-top:1px solid var(--zt-border-soft,#ddd);margin:0 -10px}
 #querybox.show{display:block;height:auto}
 #titlebar #querybox{margin:5px -10px -12px;float:none;width:auto}
 .outer>.container{margin:0 auto;padding:0;border:1px solid #ddd}
@@ -286,8 +286,8 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
 .outer .side-body{overflow:hidden}
 .outer .side-body .panel{min-width:180px}
 .outer .side-body .panel-body{padding:10px}
-.outer .side-handle{position:absolute;text-align:center;cursor:pointer;right:0;top:0;width:15px;padding:0;line-height:32px;border:1px solid #d1d1d1;background:#d5d5d5;color:#03c;transition:all .3s;z-index:99}
-.outer .side-handle:hover{background:#c5c5c5;color:#04f}
+.outer .side-handle{position:absolute;text-align:center;cursor:pointer;right:0;top:0;width:15px;padding:0;line-height:32px;border:1px solid var(--zt-border-strong,#d1d1d1);background:var(--zt-surface-warm,#d5d5d5);color:var(--zt-primary,#03c);transition:all .3s;z-index:99}
+.outer .side-handle:hover{background:var(--zt-hover-bg,#c5c5c5);color:var(--zt-primary-dark,#04f)}
 .outer.with-transition .side,.outer .side-handle.with-transition{transition:all .3s}
 .outer .side,.outer .side+.main{visibility:hidden}
 .outer.with-side .side,.outer.with-side .side+.main{visibility:visible}
@@ -325,5 +325,5 @@ fieldset.fieldset-pure{background:0;padding:0;border:0;padding-top:5px}
    会与复选框换行错位；统一为 inline 呈现（printOrderLink 已改用 10.1 输出，此处兜底历史片段）。 */
 .table.has-sort-head thead>tr>th>.header,.table.has-sort-head thead>tr>th>.headerSortUp,.table.has-sort-head thead>tr>th>.headerSortDown{display:inline-block;vertical-align:middle}
 .table.has-sort-head thead>tr>th>.headerSortUp a:after,.table.has-sort-head thead>tr>th>.headerSortDown a:after{font-family:ZentaoIcon;font-weight:normal;font-size:12px;margin-left:2px}
-.table.has-sort-head thead>tr>th>.headerSortUp a:after{content:"\f0de";color:#6f42c1}
-.table.has-sort-head thead>tr>th>.headerSortDown a:after{content:"\f0dd";color:#6f42c1}
+.table.has-sort-head thead>tr>th>.headerSortUp a:after{content:"\f0de";color:var(--zt-primary,#6f42c1)}
+.table.has-sort-head thead>tr>th>.headerSortDown a:after{content:"\f0dd";color:var(--zt-primary,#6f42c1)}

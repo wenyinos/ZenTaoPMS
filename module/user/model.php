@@ -1261,4 +1261,147 @@ class userModel extends model
         }
         return true;
     }
+
+    /**
+     * Get user avatar URL with unified default fallback.
+     *
+     * @param  string $avatar
+     * @static
+     * @access public
+     * @return string
+     */
+    public static function getAvatarUrl($avatar = '')
+    {
+        return commonModel::getAvatarUrl($avatar);
+    }
+
+    /**
+     * Validate, center-crop to 256x256 PNG and save a user's avatar safely.
+     *
+     * @param  int   $userID
+     * @param  array $file
+     * @access public
+     * @return array
+     */
+    public function saveAvatar($userID, $file)
+    {
+        $userID = (int)$userID;
+        if($userID <= 0) return array('result' => 'fail', 'message' => '无效的用户ID');
+
+        $user = $this->dao->select('id,account,avatar')->from(TABLE_USER)->where('id')->eq($userID)->fetch();
+        if(!$user) return array('result' => 'fail', 'message' => '用户不存在');
+
+        if(empty($file) or !is_array($file) or !isset($file['error']) or $file['error'] !== UPLOAD_ERR_OK)
+        {
+            return array('result' => 'fail', 'message' => '请选择有效的图片文件');
+        }
+        if(empty($file['tmp_name']) or !is_uploaded_file($file['tmp_name']))
+        {
+            return array('result' => 'fail', 'message' => '上传文件校验失败');
+        }
+        $maxSize = 2 * 1024 * 1024;
+        if(empty($file['size']) or $file['size'] > $maxSize)
+        {
+            return array('result' => 'fail', 'message' => '图片大小不能超过 2MB');
+        }
+
+        $raw = @file_get_contents($file['tmp_name']);
+        if($raw === false or $raw === '') return array('result' => 'fail', 'message' => '读取图片失败');
+
+        $info = @getimagesizefromstring($raw);
+        $allowedTypes = array(IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP);
+        if(!$info or !in_array($info[2], $allowedTypes, true))
+        {
+            return array('result' => 'fail', 'message' => '仅支持 JPG、PNG、WebP、GIF 图片');
+        }
+        $srcW = (int)$info[0];
+        $srcH = (int)$info[1];
+        if($srcW < 16 or $srcH < 16 or $srcW > 4096 or $srcH > 4096)
+        {
+            return array('result' => 'fail', 'message' => '图片尺寸须在 16×16 到 4096×4096 之间');
+        }
+        if(!function_exists('imagecreatefromstring') or !function_exists('imagepng'))
+        {
+            return array('result' => 'fail', 'message' => '服务端未启用 GD 图像处理扩展');
+        }
+
+        $src = @imagecreatefromstring($raw);
+        if(!$src) return array('result' => 'fail', 'message' => '图片解析失败，请更换图片重试');
+
+        $side = min($srcW, $srcH);
+        $srcX = (int)(($srcW - $side) / 2);
+        $srcY = (int)(($srcH - $side) / 2);
+        $dstSize = 256;
+        $dst = imagecreatetruecolor($dstSize, $dstSize);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+        imagefilledrectangle($dst, 0, 0, $dstSize, $dstSize, $transparent);
+        imagecopyresampled($dst, $src, 0, 0, $srcX, $srcY, $dstSize, $dstSize, $side, $side);
+
+        $dir = $this->app->getWwwRoot() . 'data/upload/avatar/';
+        if(!is_dir($dir) and !@mkdir($dir, 0755, true))
+        {
+            imagedestroy($src);
+            imagedestroy($dst);
+            return array('result' => 'fail', 'message' => '无法创建头像存储目录');
+        }
+
+        $filename = 'u' . $userID . '_' . substr(md5(uniqid('', true)), 0, 8) . '.png';
+        $saved = @imagepng($dst, $dir . $filename, 6);
+        imagedestroy($src);
+        imagedestroy($dst);
+        if(!$saved) return array('result' => 'fail', 'message' => '保存头像文件失败');
+
+        $this->dao->update(TABLE_USER)->set('avatar')->eq($filename)->where('id')->eq($userID)->exec();
+
+        /* 清理旧头像文件 */
+        $oldAvatar = trim((string)$user->avatar);
+        if($oldAvatar !== '' and $oldAvatar !== $filename and preg_match('/^[a-zA-Z0-9._-]{1,30}$/', $oldAvatar))
+        {
+            $oldFile = $dir . $oldAvatar;
+            if(is_file($oldFile)) @unlink($oldFile);
+        }
+
+        if(isset($this->app->user->id) and (int)$this->app->user->id === $userID)
+        {
+            $this->app->user->avatar = $filename;
+            if(isset($_SESSION['user'])) $_SESSION['user']->avatar = $filename;
+        }
+
+        return array('result' => 'success', 'avatar' => $filename, 'url' => self::getAvatarUrl($filename));
+    }
+
+    /**
+     * Reset a user's avatar back to the unified default image.
+     *
+     * @param  int $userID
+     * @access public
+     * @return array
+     */
+    public function resetAvatar($userID)
+    {
+        $userID = (int)$userID;
+        if($userID <= 0) return array('result' => 'fail', 'message' => '无效的用户ID');
+
+        $user = $this->dao->select('id,account,avatar')->from(TABLE_USER)->where('id')->eq($userID)->fetch();
+        if(!$user) return array('result' => 'fail', 'message' => '用户不存在');
+
+        $this->dao->update(TABLE_USER)->set('avatar')->eq('')->where('id')->eq($userID)->exec();
+
+        $oldAvatar = trim((string)$user->avatar);
+        if($oldAvatar !== '' and preg_match('/^[a-zA-Z0-9._-]{1,30}$/', $oldAvatar))
+        {
+            $oldFile = $this->app->getWwwRoot() . 'data/upload/avatar/' . $oldAvatar;
+            if(is_file($oldFile)) @unlink($oldFile);
+        }
+
+        if(isset($this->app->user->id) and (int)$this->app->user->id === $userID)
+        {
+            $this->app->user->avatar = '';
+            if(isset($_SESSION['user'])) $_SESSION['user']->avatar = '';
+        }
+
+        return array('result' => 'success', 'avatar' => '', 'url' => self::getAvatarUrl(''));
+    }
 }

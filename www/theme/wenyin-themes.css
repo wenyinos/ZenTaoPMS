@@ -1,0 +1,2518 @@
+/*!
+ * WenYinOS ZenTaoPMS 四套明暗主题系统（仿 xiuno-bbs 4.1.1 正交二维架构）
+ * 4 套色彩风格 (purple / ocean / forest / amber) × 2 种明暗模式 (light / dark) = 8 种组合
+ * 加载顺序：位于 base.css / compat.css / $pageCSS 之后、mobile.css 之前
+ * 零外部依赖 · 无 Banner · 保留 #wrap > .outer 承重骨架与 $.getThemeColor() 隐藏协议
+ */
+
+/* ==========================================================================
+ * 一、CSS Custom Properties 调色板矩阵（4 风格 × 日/夜）
+ * ========================================================================== */
+
+/* 1. 紫韵（purple，默认品牌紫） */
+:root,
+html[data-style="purple"] {
+  color-scheme: light;
+  --zt-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --zt-primary: #6f42c1;
+  --zt-primary-dark: #4a2c82;
+  --zt-primary-deep: #3b2266;
+  --zt-primary-soft: #8b5fd6;
+  --zt-primary-pale: #f3edf9;
+  --zt-primary-btn: #6f42c1;
+  --zt-primary-btn-hover: #5a32a3;
+  --zt-primary-btn-active: #4a2c82;
+  --zt-primary-rgb: 111, 66, 193;
+  --zt-focus-ring: 0 0 0 2px rgba(111, 66, 193, .22);
+  --zt-selection-bg: rgba(111, 66, 193, .22);
+  --zt-selection-color: #3b2266;
+
+  --zt-gradient-nav: linear-gradient(135deg, #4a2c82 0%, #6f42c1 65%, #7c4fd0 100%);
+  --zt-gradient-login: linear-gradient(160deg, #4a2c82 0%, #6f42c1 55%, #8b5fd6 100%);
+  --zt-nav-active-bg: rgba(255, 255, 255, .20);
+  --zt-nav-active-border: rgba(255, 255, 255, .28);
+  --zt-nav-hover-bg: rgba(255, 255, 255, .14);
+
+  --zt-page-bg: #fcfafd;
+  --zt-surface-bg: #ffffff;
+  --zt-surface-warm: #f6f2fa;
+  --zt-surface-warm2: #f3edf9;
+  --zt-hover-bg: #f8f4fc;
+  --zt-active-row-bg: #efe6fb;
+  --zt-input-bg: #ffffff;
+  --zt-input-disabled-bg: #f4f1f8;
+  --zt-footer-bg: #f6f2fa;
+  --zt-code-bg: #231938;
+  --zt-code-color: #ece6f8;
+
+  --zt-text-ink: #2d2140;
+  --zt-text-body: #504a5e;
+  --zt-text-muted: #6b5b8a;
+  --zt-link: #5b34a8;
+  --zt-link-hover: #4a2c82;
+
+  --zt-border-soft: #e5ddf0;
+  --zt-border-strong: #d4c6e8;
+  --zt-shadow-card: 0 2px 10px rgba(74, 44, 130, .05), 0 1px 2px rgba(74, 44, 130, .04);
+  --zt-shadow-soft: 0 10px 28px rgba(74, 44, 130, .12), 0 2px 8px rgba(74, 44, 130, .05);
+  --zt-shadow-nav: 0 3px 14px rgba(59, 34, 102, .16);
+  --zt-radius-sm: 6px;
+  --zt-radius-card: 10px;
+
+  --zt-success: #177f2e;
+  --zt-success-bg: #e6f4ea;
+  --zt-success-border: #bedbc4;
+  --zt-success-text: #0f5c21;
+  --zt-warning: #c88a04;
+  --zt-warning-bg: #fcf4db;
+  --zt-warning-border: #f0dfa2;
+  --zt-warning-text: #7d5b10;
+  --zt-danger: #c6303e;
+  --zt-danger-bg: #fbe9eb;
+  --zt-danger-border: #efc5c9;
+  --zt-danger-text: #8b1e28;
+  --zt-info: #117887;
+  --zt-info-bg: #e6f2f5;
+  --zt-info-border: #bcd9dd;
+  --zt-info-text: #0b515c;
+
+  --zt-chart-grid: #ece7f4;
+  --zt-chart-axis: #6b5b8a;
+  --zt-chart-ref: #c9bedb;
+  --zt-chart-area: rgba(111, 66, 193, .10);
+  --zt-chart-tooltip-bg: rgba(45, 33, 64, .92);
+  --zt-chart-tooltip-border: #4a2c82;
+  --zt-drop-bg: #fff4dd;
+}
+
+html[data-theme="dark"],
+html[data-style="purple"][data-theme="dark"] {
+  color-scheme: dark;
+  --zt-primary: #a580f2;
+  --zt-primary-dark: #8a5ee6;
+  --zt-primary-deep: #c4b0ff;
+  --zt-primary-soft: #b694f6;
+  --zt-primary-pale: #2a2042;
+  --zt-primary-btn: #7347c9;
+  --zt-primary-btn-hover: #865cd6;
+  --zt-primary-btn-active: #6239b5;
+  --zt-primary-rgb: 165, 128, 242;
+  --zt-focus-ring: 0 0 0 2px rgba(165, 128, 242, .30);
+  --zt-selection-bg: rgba(165, 128, 242, .35);
+  --zt-selection-color: #ffffff;
+
+  --zt-gradient-nav: linear-gradient(135deg, #19102e 0%, #2a194d 60%, #3b2369 100%);
+  --zt-gradient-login: linear-gradient(155deg, #0f0a1a 0%, #1b1130 55%, #2f1c54 100%);
+  --zt-nav-active-bg: rgba(255, 255, 255, .16);
+  --zt-nav-active-border: rgba(255, 255, 255, .24);
+  --zt-nav-hover-bg: rgba(255, 255, 255, .11);
+
+  --zt-page-bg: #120d1d;
+  --zt-surface-bg: #1c152b;
+  --zt-surface-warm: #201831;
+  --zt-surface-warm2: #181226;
+  --zt-hover-bg: #251c3a;
+  --zt-active-row-bg: #2e2248;
+  --zt-input-bg: #161024;
+  --zt-input-disabled-bg: #211932;
+  --zt-footer-bg: #100b1a;
+  --zt-code-bg: #0f0a19;
+  --zt-code-color: #e9e2f8;
+
+  --zt-text-ink: #f1ecf9;
+  --zt-text-body: #c9c0dc;
+  --zt-text-muted: #a598c2;
+  --zt-link: #c2a6ff;
+  --zt-link-hover: #dfd0ff;
+
+  --zt-border-soft: #30254a;
+  --zt-border-strong: #413264;
+  --zt-shadow-card: 0 4px 18px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .22);
+  --zt-shadow-soft: 0 14px 36px rgba(0, 0, 0, .46), 0 2px 8px rgba(0, 0, 0, .28);
+  --zt-shadow-nav: 0 4px 20px rgba(0, 0, 0, .45);
+
+  --zt-success: #4cd07d;
+  --zt-success-bg: rgba(40, 167, 69, .16);
+  --zt-success-border: rgba(76, 208, 125, .32);
+  --zt-success-text: #a6e9b9;
+  --zt-warning: #f2c14e;
+  --zt-warning-bg: rgba(255, 193, 7, .14);
+  --zt-warning-border: rgba(242, 193, 78, .30);
+  --zt-warning-text: #ffe399;
+  --zt-danger: #ff6b7a;
+  --zt-danger-bg: rgba(220, 53, 69, .16);
+  --zt-danger-border: rgba(255, 107, 122, .32);
+  --zt-danger-text: #ffb3bc;
+  --zt-info: #79b8ff;
+  --zt-info-bg: rgba(165, 128, 242, .16);
+  --zt-info-border: rgba(165, 128, 242, .34);
+  --zt-info-text: #e0d3ff;
+
+  --zt-chart-grid: #2b2142;
+  --zt-chart-axis: #a598c2;
+  --zt-chart-ref: #5c4e7d;
+  --zt-chart-area: rgba(165, 128, 242, .16);
+  --zt-chart-tooltip-bg: rgba(24, 18, 38, .96);
+  --zt-chart-tooltip-border: #413264;
+  --zt-drop-bg: rgba(165, 128, 242, .20);
+}
+
+/* 2. 晴空蓝韵（ocean，开源科技蓝） */
+html[data-style="ocean"] {
+  color-scheme: light;
+  --zt-primary: #1d6ce0;
+  --zt-primary-dark: #1554b3;
+  --zt-primary-deep: #0e3b7e;
+  --zt-primary-soft: #438ef5;
+  --zt-primary-pale: #e8f1fc;
+  --zt-primary-btn: #1d6ce0;
+  --zt-primary-btn-hover: #1554b3;
+  --zt-primary-btn-active: #0e3b7e;
+  --zt-primary-rgb: 29, 108, 224;
+  --zt-focus-ring: 0 0 0 2px rgba(29, 108, 224, .22);
+  --zt-selection-bg: rgba(29, 108, 224, .20);
+  --zt-selection-color: #0e3b7e;
+
+  --zt-gradient-nav: linear-gradient(135deg, #103b7a 0%, #1d6ce0 62%, #2d8cf0 100%);
+  --zt-gradient-login: linear-gradient(160deg, #103b7a 0%, #1d6ce0 56%, #3b93f7 100%);
+
+  --zt-page-bg: #f5f8fc;
+  --zt-surface-bg: #ffffff;
+  --zt-surface-warm: #eef4fc;
+  --zt-surface-warm2: #e7f0fb;
+  --zt-hover-bg: #f0f6fe;
+  --zt-active-row-bg: #e1eefc;
+  --zt-input-bg: #ffffff;
+  --zt-input-disabled-bg: #eef2f8;
+  --zt-footer-bg: #edf3fb;
+  --zt-code-bg: #142238;
+  --zt-code-color: #e4eefc;
+
+  --zt-text-ink: #17273e;
+  --zt-text-body: #3c4d63;
+  --zt-text-muted: #5c718c;
+  --zt-link: #165ec7;
+  --zt-link-hover: #0e3b7e;
+
+  --zt-border-soft: #dce6f4;
+  --zt-border-strong: #c2d4ec;
+  --zt-shadow-card: 0 2px 10px rgba(20, 62, 126, .055), 0 1px 2px rgba(20, 62, 126, .04);
+  --zt-shadow-soft: 0 10px 28px rgba(16, 59, 122, .12), 0 2px 8px rgba(16, 59, 122, .05);
+  --zt-shadow-nav: 0 3px 14px rgba(16, 59, 122, .18);
+  --zt-radius-sm: 5px;
+  --zt-radius-card: 8px;
+
+  --zt-chart-grid: #e4ecf7;
+  --zt-chart-axis: #5c718c;
+  --zt-chart-ref: #b8c9e0;
+  --zt-chart-area: rgba(29, 108, 224, .10);
+  --zt-chart-tooltip-bg: rgba(20, 34, 56, .94);
+  --zt-chart-tooltip-border: #1d6ce0;
+}
+
+html[data-style="ocean"][data-theme="dark"] {
+  color-scheme: dark;
+  --zt-primary: #58a6ff;
+  --zt-primary-dark: #3b8ef0;
+  --zt-primary-deep: #9ecbff;
+  --zt-primary-soft: #79b8ff;
+  --zt-primary-pale: #172942;
+  --zt-primary-btn: #1f6feb;
+  --zt-primary-btn-hover: #3580f5;
+  --zt-primary-btn-active: #1a5fd0;
+  --zt-primary-rgb: 88, 166, 255;
+  --zt-focus-ring: 0 0 0 2px rgba(88, 166, 255, .30);
+  --zt-selection-bg: rgba(88, 166, 255, .32);
+  --zt-selection-color: #ffffff;
+
+  --zt-gradient-nav: linear-gradient(135deg, #091426 0%, #102542 60%, #18365e 100%);
+  --zt-gradient-login: linear-gradient(155deg, #060c17 0%, #0d1d35 56%, #16335b 100%);
+
+  --zt-page-bg: #0b1220;
+  --zt-surface-bg: #111b2e;
+  --zt-surface-warm: #16233a;
+  --zt-surface-warm2: #101a2c;
+  --zt-hover-bg: #1a2a45;
+  --zt-active-row-bg: #1f3352;
+  --zt-input-bg: #0e1626;
+  --zt-input-disabled-bg: #152136;
+  --zt-footer-bg: #080e1a;
+  --zt-code-bg: #070d18;
+  --zt-code-color: #dce9fa;
+
+  --zt-text-ink: #eaf1fb;
+  --zt-text-body: #b8c7dc;
+  --zt-text-muted: #879cb8;
+  --zt-link: #79b8ff;
+  --zt-link-hover: #b3d7ff;
+
+  --zt-border-soft: #22324c;
+  --zt-border-strong: #304568;
+  --zt-shadow-card: 0 4px 18px rgba(0, 0, 0, .34), 0 1px 2px rgba(0, 0, 0, .24);
+  --zt-shadow-soft: 0 14px 36px rgba(0, 0, 0, .48), 0 2px 8px rgba(0, 0, 0, .30);
+  --zt-shadow-nav: 0 4px 20px rgba(0, 0, 0, .50);
+
+  --zt-info-bg: rgba(88, 166, 255, .14);
+  --zt-info-border: rgba(88, 166, 255, .32);
+  --zt-info-text: #cde4ff;
+
+  --zt-chart-grid: #1e2d45;
+  --zt-chart-axis: #879cb8;
+  --zt-chart-ref: #486080;
+  --zt-chart-area: rgba(88, 166, 255, .16);
+  --zt-chart-tooltip-bg: rgba(11, 18, 32, .96);
+  --zt-chart-tooltip-border: #304568;
+  --zt-drop-bg: rgba(88, 166, 255, .20);
+}
+
+/* 3. 竹影青松（forest，清新护眼绿） */
+html[data-style="forest"] {
+  color-scheme: light;
+  --zt-primary: #1b8a5a;
+  --zt-primary-dark: #146b45;
+  --zt-primary-deep: #0e4c31;
+  --zt-primary-soft: #31a874;
+  --zt-primary-pale: #e7f5ee;
+  --zt-primary-btn: #1b8a5a;
+  --zt-primary-btn-hover: #146b45;
+  --zt-primary-btn-active: #0e4c31;
+  --zt-primary-rgb: 27, 138, 90;
+  --zt-focus-ring: 0 0 0 2px rgba(27, 138, 90, .22);
+  --zt-selection-bg: rgba(27, 138, 90, .20);
+  --zt-selection-color: #0e4c31;
+
+  --zt-gradient-nav: linear-gradient(135deg, #12583a 0%, #1b8a5a 62%, #279f6b 100%);
+  --zt-gradient-login: linear-gradient(160deg, #12583a 0%, #1b8a5a 56%, #2ea671 100%);
+
+  --zt-page-bg: #f4faf7;
+  --zt-surface-bg: #ffffff;
+  --zt-surface-warm: #ecf6f1;
+  --zt-surface-warm2: #e4f2eb;
+  --zt-hover-bg: #eff8f3;
+  --zt-active-row-bg: #def2e8;
+  --zt-input-bg: #ffffff;
+  --zt-input-disabled-bg: #ecf4ef;
+  --zt-footer-bg: #eaf5ef;
+  --zt-code-bg: #132820;
+  --zt-code-color: #e3f5ec;
+
+  --zt-text-ink: #163026;
+  --zt-text-body: #3c544a;
+  --zt-text-muted: #567568;
+  --zt-link: #16734b;
+  --zt-link-hover: #0e4c31;
+
+  --zt-border-soft: #d6e9df;
+  --zt-border-strong: #b8d7c7;
+  --zt-shadow-card: 0 2px 10px rgba(18, 88, 58, .055), 0 1px 2px rgba(18, 88, 58, .04);
+  --zt-shadow-soft: 0 10px 28px rgba(18, 88, 58, .11), 0 2px 8px rgba(18, 88, 58, .05);
+  --zt-shadow-nav: 0 3px 14px rgba(18, 88, 58, .16);
+  --zt-radius-sm: 6px;
+  --zt-radius-card: 9px;
+
+  --zt-chart-grid: #deeee6;
+  --zt-chart-axis: #567568;
+  --zt-chart-ref: #b0cdc0;
+  --zt-chart-area: rgba(27, 138, 90, .10);
+  --zt-chart-tooltip-bg: rgba(19, 40, 32, .94);
+  --zt-chart-tooltip-border: #1b8a5a;
+}
+
+html[data-style="forest"][data-theme="dark"] {
+  color-scheme: dark;
+  --zt-primary: #4ad295;
+  --zt-primary-dark: #33b87c;
+  --zt-primary-deep: #98ecc5;
+  --zt-primary-soft: #6ae0ab;
+  --zt-primary-pale: #173026;
+  --zt-primary-btn: #1f8a5b;
+  --zt-primary-btn-hover: #26a16b;
+  --zt-primary-btn-active: #18704a;
+  --zt-primary-rgb: 74, 210, 149;
+  --zt-focus-ring: 0 0 0 2px rgba(74, 210, 149, .30);
+  --zt-selection-bg: rgba(74, 210, 149, .30);
+  --zt-selection-color: #ffffff;
+
+  --zt-gradient-nav: linear-gradient(135deg, #0a1f16 0%, #123325 60%, #1b4a36 100%);
+  --zt-gradient-login: linear-gradient(155deg, #07140e 0%, #0e281d 56%, #184230 100%);
+
+  --zt-page-bg: #0c1713;
+  --zt-surface-bg: #13221c;
+  --zt-surface-warm: #182b23;
+  --zt-surface-warm2: #111f1a;
+  --zt-hover-bg: #1d332a;
+  --zt-active-row-bg: #203d31;
+  --zt-input-bg: #0f1b16;
+  --zt-input-disabled-bg: #162620;
+  --zt-footer-bg: #09120e;
+  --zt-code-bg: #08100d;
+  --zt-code-color: #dcf2e8;
+
+  --zt-text-ink: #e8f5ef;
+  --zt-text-body: #b8d2c6;
+  --zt-text-muted: #84a698;
+  --zt-link: #69dda8;
+  --zt-link-hover: #a8efd0;
+
+  --zt-border-soft: #233c32;
+  --zt-border-strong: #315345;
+  --zt-shadow-card: 0 4px 18px rgba(0, 0, 0, .34), 0 1px 2px rgba(0, 0, 0, .24);
+  --zt-shadow-soft: 0 14px 36px rgba(0, 0, 0, .48), 0 2px 8px rgba(0, 0, 0, .30);
+  --zt-shadow-nav: 0 4px 20px rgba(0, 0, 0, .50);
+
+  --zt-info-bg: rgba(74, 210, 149, .14);
+  --zt-info-border: rgba(74, 210, 149, .30);
+  --zt-info-text: #c2f2dc;
+
+  --zt-chart-grid: #1f362d;
+  --zt-chart-axis: #84a698;
+  --zt-chart-ref: #4a6e5e;
+  --zt-chart-area: rgba(74, 210, 149, .16);
+  --zt-chart-tooltip-bg: rgba(12, 23, 19, .96);
+  --zt-chart-tooltip-border: #315345;
+  --zt-drop-bg: rgba(74, 210, 149, .20);
+}
+
+/* 4. 素墨暖纸（amber，书卷编辑风：日间深炭棕顶栏 + 暖琥珀高亮） */
+html[data-style="amber"] {
+  color-scheme: light;
+  --zt-primary: #c46b1d;
+  --zt-primary-dark: #9e5112;
+  --zt-primary-deep: #7a3b0b;
+  --zt-primary-soft: #de8b3c;
+  --zt-primary-pale: #f5ebe0;
+  --zt-primary-btn: #c46b1d;
+  --zt-primary-btn-hover: #9e5112;
+  --zt-primary-btn-active: #7a3b0b;
+  --zt-primary-rgb: 196, 107, 29;
+  --zt-focus-ring: 0 0 0 2px rgba(196, 107, 29, .24);
+  --zt-selection-bg: rgba(196, 107, 29, .20);
+  --zt-selection-color: #5e2d08;
+
+  --zt-gradient-nav: linear-gradient(135deg, #2b231e 0%, #3d3129 60%, #4f3f35 100%);
+  --zt-gradient-login: linear-gradient(155deg, #2b231e 0%, #49382d 58%, #8f4e18 100%);
+  --zt-nav-active-bg: rgba(222, 139, 60, .24);
+  --zt-nav-active-border: rgba(232, 156, 76, .48);
+  --zt-nav-hover-bg: rgba(232, 156, 76, .14);
+
+  --zt-page-bg: #faf7f2;
+  --zt-surface-bg: #fffdf9;
+  --zt-surface-warm: #f4eee4;
+  --zt-surface-warm2: #eee5d8;
+  --zt-hover-bg: #f7f2e9;
+  --zt-active-row-bg: #f3e4d0;
+  --zt-input-bg: #fffdf9;
+  --zt-input-disabled-bg: #f2ebe0;
+  --zt-footer-bg: #f2ece2;
+  --zt-code-bg: #26201c;
+  --zt-code-color: #f3e8da;
+
+  --zt-text-ink: #2b231e;
+  --zt-text-body: #4d4239;
+  --zt-text-muted: #786a5c;
+  --zt-link: #a85614;
+  --zt-link-hover: #7a3b0b;
+
+  --zt-border-soft: #e6ddd0;
+  --zt-border-strong: #d4c5b2;
+  --zt-shadow-card: 0 2px 10px rgba(43, 35, 30, .055), 0 1px 2px rgba(43, 35, 30, .04);
+  --zt-shadow-soft: 0 10px 28px rgba(43, 35, 30, .14), 0 2px 8px rgba(43, 35, 30, .06);
+  --zt-shadow-nav: 0 3px 14px rgba(27, 21, 18, .22);
+  --zt-radius-sm: 4px;
+  --zt-radius-card: 6px;
+
+  --zt-chart-grid: #ebe2d5;
+  --zt-chart-axis: #786a5c;
+  --zt-chart-ref: #cbbba6;
+  --zt-chart-area: rgba(196, 107, 29, .11);
+  --zt-chart-tooltip-bg: rgba(43, 35, 30, .95);
+  --zt-chart-tooltip-border: #c46b1d;
+}
+
+html[data-style="amber"][data-theme="dark"] {
+  color-scheme: dark;
+  --zt-primary: #e89c4c;
+  --zt-primary-dark: #d18130;
+  --zt-primary-deep: #f8cca0;
+  --zt-primary-soft: #f0b270;
+  --zt-primary-pale: #33271d;
+  --zt-primary-btn: #b9641b;
+  --zt-primary-btn-hover: #d17424;
+  --zt-primary-btn-active: #9a5214;
+  --zt-primary-rgb: 232, 156, 76;
+  --zt-focus-ring: 0 0 0 2px rgba(232, 156, 76, .32);
+  --zt-selection-bg: rgba(232, 156, 76, .32);
+  --zt-selection-color: #ffffff;
+
+  --zt-gradient-nav: linear-gradient(135deg, #1a1512 0%, #28201a 60%, #362b22 100%);
+  --zt-gradient-login: linear-gradient(155deg, #120e0b 0%, #241b15 56%, #452e1b 100%);
+  --zt-nav-active-bg: rgba(232, 156, 76, .20);
+  --zt-nav-active-border: rgba(232, 156, 76, .42);
+  --zt-nav-hover-bg: rgba(232, 156, 76, .12);
+
+  --zt-page-bg: #171411;
+  --zt-surface-bg: #211c18;
+  --zt-surface-warm: #29231d;
+  --zt-surface-warm2: #1d1814;
+  --zt-hover-bg: #2e2720;
+  --zt-active-row-bg: #3d3126;
+  --zt-input-bg: #191512;
+  --zt-input-disabled-bg: #26201b;
+  --zt-footer-bg: #120f0d;
+  --zt-code-bg: #100d0b;
+  --zt-code-color: #f0e3d3;
+
+  --zt-text-ink: #f3ece2;
+  --zt-text-body: #cfc3b4;
+  --zt-text-muted: #a19280;
+  --zt-link: #f0ae6a;
+  --zt-link-hover: #fbd4aa;
+
+  --zt-border-soft: #362e27;
+  --zt-border-strong: #4a3f35;
+  --zt-shadow-card: 0 4px 18px rgba(0, 0, 0, .36), 0 1px 2px rgba(0, 0, 0, .24);
+  --zt-shadow-soft: 0 14px 36px rgba(0, 0, 0, .50), 0 2px 8px rgba(0, 0, 0, .32);
+  --zt-shadow-nav: 0 4px 20px rgba(0, 0, 0, .55);
+
+  --zt-info-bg: rgba(232, 156, 76, .14);
+  --zt-info-border: rgba(232, 156, 76, .32);
+  --zt-info-text: #f7dfc1;
+
+  --zt-chart-grid: #332a22;
+  --zt-chart-axis: #a19280;
+  --zt-chart-ref: #6a5a48;
+  --zt-chart-area: rgba(232, 156, 76, .16);
+  --zt-chart-tooltip-bg: rgba(23, 20, 17, .96);
+  --zt-chart-tooltip-border: #4a3f35;
+  --zt-drop-bg: rgba(232, 156, 76, .20);
+}
+
+/* ==========================================================================
+ * 二、全局基座与排版（无 Banner）
+ * ========================================================================== */
+html[data-style] body {
+  font-family: var(--zt-font-body);
+  background-color: var(--zt-page-bg);
+  color: var(--zt-text-body);
+  transition: background-color .18s ease, color .18s ease;
+}
+html[data-style] body.body-modal {
+  background-color: var(--zt-surface-bg);
+}
+html[data-style] ::selection {
+  background: var(--zt-selection-bg);
+  color: var(--zt-selection-color);
+}
+html[data-style] a {
+  color: var(--zt-link);
+}
+html[data-style] a:hover,
+html[data-style] a:focus {
+  color: var(--zt-link-hover);
+}
+html[data-style] h1, html[data-style] h2, html[data-style] h3,
+html[data-style] h4, html[data-style] h5, html[data-style] h6 {
+  color: var(--zt-text-ink);
+}
+html[data-style] hr {
+  border-top-color: var(--zt-border-soft);
+}
+html[data-style] .text-muted {
+  color: var(--zt-text-muted) !important;
+}
+html[data-style] .text-primary {
+  color: var(--zt-primary) !important;
+}
+html[data-style] .bg-primary {
+  background-color: var(--zt-primary-btn) !important;
+  color: #fff;
+}
+html[data-style] .bg-secondary {
+  background-color: var(--zt-primary-soft) !important;
+  color: #fff;
+}
+html[data-style] .bg-pale {
+  background-color: var(--zt-primary-pale) !important;
+}
+html[data-style] pre,
+html[data-style] pre code {
+  background-color: var(--zt-code-bg);
+  color: var(--zt-code-color);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] code {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-primary-deep);
+}
+html[data-style] blockquote {
+  border-left: 3px solid var(--zt-primary);
+  background: var(--zt-surface-warm);
+  color: var(--zt-text-body);
+  border-radius: 0 var(--zt-radius-sm) var(--zt-radius-sm) 0;
+}
+html[data-style="amber"] .article-content,
+html[data-style="amber"] .detail-content {
+  letter-spacing: 0.01em;
+  line-height: 1.75;
+}
+
+/* ==========================================================================
+ * 三、顶栏（#mainHeader 严格维护 border-top-color / border-bottom-color 供 $.getThemeColor）
+ * ========================================================================== */
+html[data-style] #mainHeader {
+  background: var(--zt-gradient-nav);
+  border-top-color: var(--zt-primary);
+  border-bottom-color: var(--zt-primary-pale);
+  box-shadow: var(--zt-shadow-nav);
+}
+/* 桌面端现代四段式 Flex 顶栏：仅限 ≥1280px，避免泄漏覆盖移动端布局 */
+@media (min-width: 1280px) {
+  html[data-style] #mainHeader > .container {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 66px;
+    padding: 0 24px;
+  }
+  html[data-style] #heading {
+    position: static;
+    flex: 0 0 auto;
+  }
+  html[data-style] #heading h1 {
+    float: none;
+    max-width: 240px;
+  }
+  html[data-style] #navbar {
+    flex: 0 0 auto;
+    height: 66px;
+    margin: 0;
+    text-align: left;
+  }
+  html[data-style] #navbar .nav > li > a {
+    height: 36px;
+    line-height: 36px;
+    padding: 0 14px;
+    margin: 15px 2px;
+  }
+  html[data-style] #navbar .nav > li.divider {
+    width: 1px;
+    height: 18px;
+    margin: 24px 8px;
+    background-color: rgba(255, 255, 255, .24);
+  }
+  html[data-style] #searchbox {
+    float: none;
+    flex: 0 1 268px;
+    min-width: 210px;
+    width: 256px;
+    height: 34px;
+    margin: 0 auto;
+  }
+  html[data-style] #toolbar {
+    position: static;
+    flex: 0 0 auto;
+    padding: 7px 0;
+    text-align: right;
+  }
+  html[data-style] #userMenu {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 0;
+  }
+}
+html[data-style] #mainHeader > .container:before,
+html[data-style] #mainHeader > .container:after {
+  display: none;
+}
+html[data-style] #companyname a {
+  color: #fff;
+}
+html[data-style] #navbar .nav > li > a {
+  color: rgba(255, 255, 255, .88);
+  border-radius: 9999px;
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+html[data-style] #navbar .nav > li > a:hover,
+html[data-style] #navbar .nav > li > a:focus {
+  color: #fff;
+  background-color: var(--zt-nav-hover-bg);
+}
+html[data-style] #navbar .nav > li.active > a,
+html[data-style] #navbar .nav > li.active > a:hover {
+  color: #fff;
+  background-color: var(--zt-nav-active-bg);
+  box-shadow: inset 0 0 0 1px var(--zt-nav-active-border);
+  font-weight: 600;
+}
+/* 高亮强调搜索框（彻底杜绝 .input-group width:100% 撑爆溢出） */
+html[data-style] #searchbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  background-color: rgba(255, 255, 255, .95);
+  border: 1px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .14);
+  transition: box-shadow .16s ease, border-color .16s ease, background-color .16s ease;
+}
+html[data-style] #searchbox:focus-within {
+  background-color: #fff;
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .28), 0 4px 14px rgba(0, 0, 0, .18);
+}
+html[data-theme="dark"] #searchbox {
+  background-color: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .30);
+}
+html[data-theme="dark"] #searchbox:focus-within {
+  background-color: rgba(255, 255, 255, .18);
+  border-color: var(--zt-primary);
+  box-shadow: var(--zt-focus-ring), 0 4px 14px rgba(0, 0, 0, .36);
+}
+html[data-style] #searchbox .input-group {
+  display: flex !important;
+  align-items: center;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: 0 !important;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+html[data-style] #searchbox .input-group-btn {
+  display: flex !important;
+  align-items: center;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 100%;
+  position: relative;
+}
+html[data-style] #searchbox .input-group-btn .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+  line-height: 1;
+  padding: 0 8px 0 13px;
+  margin: 0;
+  border: 0;
+  border-radius: 9999px 0 0 9999px;
+  background: transparent;
+  color: var(--zt-text-ink);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-theme="dark"] #searchbox .input-group-btn .btn {
+  color: rgba(255, 255, 255, .92);
+}
+html[data-style] #searchbox .input-group-btn .btn:after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 0;
+  width: 1px;
+  background-color: var(--zt-border-strong);
+}
+html[data-theme="dark"] #searchbox .input-group-btn .btn:after {
+  background-color: rgba(255, 255, 255, .24);
+}
+html[data-style] #searchbox .input-group-btn .btn:hover {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-theme="dark"] #searchbox .input-group-btn .btn:hover {
+  background-color: rgba(255, 255, 255, .10);
+  color: #fff;
+}
+html[data-style] #searchbox #searchInput {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: 0 !important;
+  height: 100%;
+  line-height: normal;
+  padding: 0 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--zt-text-ink);
+  font-size: 12px;
+  box-shadow: none;
+}
+html[data-theme="dark"] #searchbox #searchInput {
+  color: #fff;
+}
+html[data-style] #searchbox #searchInput:focus {
+  background: transparent;
+  box-shadow: none;
+}
+html[data-style] #searchbox #searchInput::placeholder {
+  color: var(--zt-text-muted);
+}
+html[data-theme="dark"] #searchbox #searchInput::placeholder {
+  color: rgba(255, 255, 255, .66);
+}
+html[data-style] #searchbox #searchGo {
+  position: static !important;
+  flex: 0 0 auto !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-width: 40px;
+  height: 26px;
+  line-height: 26px;
+  padding: 0 11px;
+  margin: 3px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--zt-primary-btn);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: none;
+}
+html[data-style] #searchbox #searchGo:hover {
+  background-color: var(--zt-primary-btn-hover);
+  color: #fff !important;
+}
+/* 右上角工具栏与 28px 中轴像素级对齐 */
+html[data-style] #toolbar .dropdown-menu {
+  text-align: left;
+}
+html[data-style] #extraNav {
+  margin: 0 0 4px;
+  line-height: 18px;
+  font-size: 12px;
+}
+html[data-style] #extraNav > li > a {
+  color: rgba(255, 255, 255, .80);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+html[data-style] #extraNav > li > a:hover {
+  color: #fff;
+  background-color: rgba(255, 255, 255, .12);
+}
+html[data-style] #extraNav > li + li {
+  margin-left: 6px;
+}
+html[data-style] #userMenu:before,
+html[data-style] #userMenu:after {
+  display: none;
+}
+html[data-style] #userNav {
+  float: none;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+html[data-style] #userNav > li {
+  float: none;
+  display: inline-flex;
+  align-items: center;
+}
+html[data-style] #userNav > li > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 9px;
+  margin: 0;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, .92);
+  font-size: 12px;
+}
+html[data-style] #userNav > li > a:hover,
+html[data-style] #userNav > li.open > a {
+  color: #fff;
+  background-color: rgba(255, 255, 255, .14);
+}
+html[data-style] #userNav > li > a > .avatar {
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  font-size: 11px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, .45);
+  background-color: rgba(255, 255, 255, .18);
+  color: #fff;
+}
+/* 修复用户下拉菜单头像白底白字隐身大留白 */
+html[data-style] #userNav .user-profile-item > a {
+  position: relative;
+  padding: 10px 14px 10px 58px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+html[data-style] #userNav .user-profile-item .avatar {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1.5px solid var(--zt-border-strong);
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-primary);
+}
+html[data-style] #userNav .user-profile-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--zt-text-ink);
+}
+html[data-style] #userNav .user-profile-role {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--zt-text-muted);
+  margin-top: 2px;
+}
+/* 统一头像图片与设置面板样式 */
+.wy-avatar-box {
+  overflow: hidden;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wy-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+}
+.wy-avatar-inline {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 6px;
+  border: 1px solid var(--zt-border-soft);
+  background-color: var(--zt-surface-warm);
+}
+.wy-avatar-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  background-color: var(--zt-surface-warm);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+}
+.wy-avatar-panel-inline {
+  margin: 0;
+  padding: 10px 12px;
+}
+.wy-avatar-preview {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--zt-border-strong);
+  background-color: var(--zt-surface-bg);
+  box-shadow: var(--zt-shadow-card);
+}
+.wy-avatar-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wy-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wy-avatar-msg {
+  font-size: 12px;
+}
+.wy-avatar-tip {
+  font-size: 12px;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+html[data-style] #userNav .wy-theme-nav-first {
+  margin-left: 4px;
+}
+
+/* 二级导航栏 */
+html[data-style] #subHeader {
+  background-color: var(--zt-surface-bg);
+  border-bottom: 1px solid var(--zt-border-soft);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .03);
+}
+html[data-style] #subNavbar .nav > li > a {
+  color: var(--zt-text-body);
+}
+html[data-style] #subNavbar .nav > li > a:hover,
+html[data-style] #subNavbar .nav > li > a:focus {
+  color: var(--zt-primary);
+  background-color: transparent;
+}
+html[data-style] #subNavbar .nav > li.active > a {
+  color: var(--zt-primary);
+  font-weight: 600;
+}
+html[data-style] #subNavbar .nav > li.active > a:after {
+  background-color: var(--zt-primary);
+}
+html[data-style] #subNavbar .nav > li.divider {
+  background-color: var(--zt-border-soft);
+}
+html[data-style] #pageNav .btn,
+html[data-style] #pageActions .btn:not(.btn-primary) {
+  color: var(--zt-text-ink);
+  border-color: var(--zt-border-soft);
+  background-color: var(--zt-surface-warm);
+}
+html[data-style] #pageNav .btn:hover,
+html[data-style] #pageActions .btn:not(.btn-primary):hover {
+  color: var(--zt-primary);
+  border-color: var(--zt-border-strong);
+  background-color: var(--zt-hover-bg);
+}
+
+/* 页脚 */
+html[data-style] #footer {
+  background-color: var(--zt-footer-bg);
+  border-top: 1px solid var(--zt-border-soft);
+  color: var(--zt-text-muted);
+}
+html[data-style] #footer a {
+  color: var(--zt-text-muted);
+}
+html[data-style] #footer a:hover {
+  color: var(--zt-primary);
+}
+html[data-style] .breadcrumb {
+  background-color: transparent;
+  color: var(--zt-text-muted);
+}
+html[data-style] .breadcrumb > li + li:before {
+  color: var(--zt-text-muted);
+}
+
+/* ==========================================================================
+ * 四、容器、卡片、面板、侧栏与老骨架（保留 .outer）
+ * ========================================================================== */
+html[data-style] #wrap .outer {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-card);
+}
+/* 10.1 现代页面自带卡片面板/主表格，去除外层 .outer 套娃边框与底色 */
+html[data-style] #wrap .outer:has(> #dashboard, > #mainMenu, > #mainContent) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+html[data-style] .body-modal #wrap .outer {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: var(--zt-surface-bg);
+}
+html[data-style] .panel,
+html[data-style] .cell,
+html[data-style] .card,
+html[data-style] .main-table,
+html[data-style] .main-content {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  color: var(--zt-text-body);
+}
+html[data-style] .panel {
+  box-shadow: var(--zt-shadow-card);
+}
+html[data-style] .panel > .panel-heading,
+html[data-style] .panel-heading {
+  background-color: var(--zt-surface-warm);
+  border-bottom: 1px solid var(--zt-border-soft);
+  color: var(--zt-text-ink);
+  border-radius: var(--zt-radius-card) var(--zt-radius-card) 0 0;
+}
+html[data-style] .panel > .panel-footer,
+html[data-style] .panel-footer {
+  background-color: var(--zt-surface-warm2);
+  border-top: 1px solid var(--zt-border-soft);
+}
+html[data-style] .panel-title {
+  color: var(--zt-text-ink);
+}
+html[data-style] .panel-actions .btn,
+html[data-style] .panel-actions .btn-icon {
+  color: var(--zt-text-muted);
+}
+html[data-style] .panel-actions .btn:hover {
+  color: var(--zt-primary);
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .card > .media-wrapper,
+html[data-style] .card > .card-reveal {
+  background-color: var(--zt-surface-warm);
+}
+html[data-style] .card:hover > .media-wrapper,
+html[data-style] .card:hover > img {
+  background-color: var(--zt-surface-warm2);
+}
+html[data-style] #mainMenu {
+  border-bottom-color: var(--zt-border-soft);
+}
+html[data-style] #mainMenu .page-title,
+html[data-style] #mainMenu .page-title .text,
+html[data-style] #mainContent h2,
+html[data-style] .main-header h2 {
+  color: var(--zt-text-ink);
+}
+html[data-style] #featurebar,
+html[data-style] #titlebar {
+  background-color: var(--zt-surface-warm);
+  border-bottom-color: var(--zt-border-soft);
+  color: var(--zt-text-ink);
+}
+html[data-style] #featurebar .heading,
+html[data-style] #titlebar .heading,
+html[data-style] #titlebar .heading strong a,
+html[data-style] #titlebar .heading small {
+  color: var(--zt-text-ink);
+}
+html[data-style] #featurebar .nav > li > a {
+  color: var(--zt-text-body);
+}
+html[data-style] #featurebar .nav > li > a:hover {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-style] #featurebar .nav > li.active > a {
+  color: var(--zt-primary);
+}
+html[data-style] #featurebar.with-sub > .nav > li.active > a {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] #querybox,
+html[data-style] #querybox form {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .sub-featurebar {
+  border-bottom-color: var(--zt-border-soft);
+}
+html[data-style] .sub-featurebar > .nav > li.active > a {
+  color: var(--zt-primary);
+}
+html[data-style] .side-col .cell,
+html[data-style] #sidebar .cell {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+}
+html[data-style] .side-col .cell > .title,
+html[data-style] .sidebar-title,
+html[data-style] #sidebarHeader .title {
+  color: var(--zt-text-ink);
+}
+html[data-style] #sidebarHeader {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-card);
+  color: var(--zt-text-ink);
+  padding-right: 0;
+}
+html[data-style] #sidebarHeader:after {
+  display: none;
+}
+html[data-style] .outer .side-handle {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-primary);
+}
+html[data-style] .outer .side-handle:hover {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .tree li > a {
+  color: var(--zt-text-body);
+  border-radius: var(--zt-radius-sm);
+}
+html[data-style] .tree li > a:hover,
+html[data-style] .tree li > a.active {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-style] .tree-menu li.active > a {
+  background-color: var(--zt-primary-pale);
+  color: var(--zt-primary);
+}
+html[data-style] .tree-lines ul > li:after,
+html[data-style] .tree-lines ul > li:before {
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .side > a:visited,
+html[data-style] .outer .table tbody td > a:visited,
+html[data-style] #crumbs > a:visited {
+  color: var(--zt-link);
+}
+html[data-style] .detail-title {
+  color: var(--zt-text-ink);
+}
+html[data-style] #mainActions .btn-toolbar {
+  background-color: var(--zt-surface-warm);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-card);
+}
+html[data-style] .main-col .main-content .detail + .detail {
+  border-top-color: var(--zt-border-soft);
+}
+html[data-style] .histories,
+html[data-style] .histories-list > li {
+  color: var(--zt-text-body);
+  border-color: var(--zt-border-soft);
+}
+
+/* ==========================================================================
+ * 五、表格、Datatable、Tablesorter 与分页
+ * ========================================================================== */
+html[data-style] .table {
+  color: var(--zt-text-body);
+  background-color: transparent;
+}
+html[data-style] .table > thead > tr > th,
+html[data-style] .table-data thead > tr > th,
+html[data-style] .outer .table thead > tr > th {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-text-ink);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .table > tbody > tr > td,
+html[data-style] .table > tbody > tr > th,
+html[data-style] .table > tfoot > tr > td,
+html[data-style] .outer .table tbody > tr > td,
+html[data-style] .outer .table tfoot > tr > td {
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .table-striped > tbody > tr:nth-child(odd) > td,
+html[data-style] .table-striped > tbody > tr:nth-child(odd) > th {
+  background-color: var(--zt-surface-warm2);
+}
+html[data-style] .table-hover > tbody > tr:hover > td,
+html[data-style] .table-hover > tbody > tr:hover > th,
+html[data-style] .table > tbody > tr.hover > td,
+html[data-style] .datatable .table > tbody > tr.hover > td {
+  background-color: var(--zt-hover-bg) !important;
+}
+html[data-style] .table > tbody > tr.active > td,
+html[data-style] .table > tbody > tr.checked > td,
+html[data-style] .table > tbody > tr.selected > td,
+html[data-style] .datatable .table > tbody > tr.active > td,
+html[data-style] .datatable .table > tbody > tr.checked > td,
+html[data-style] .datatable .table > tbody > tr.active > td.col-hover,
+html[data-style] .datatable .table > tbody > tr.active.hover > td {
+  background-color: var(--zt-active-row-bg) !important;
+  color: var(--zt-text-ink);
+}
+html[data-style] .table-bordered,
+html[data-style] .table-bordered > thead > tr > th,
+html[data-style] .table-bordered > tbody > tr > td,
+html[data-style] .table-bordered > tbody > tr > th,
+html[data-style] .outer .table {
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .main-table .table > thead > tr > th {
+  text-align: left;
+}
+html[data-style] .main-table .table > thead > tr > th.text-center,
+html[data-style] .main-table .table > thead > tr > th.c-actions,
+html[data-style] .main-table .table > thead > tr > th.c-num,
+html[data-style] .main-table .table > tbody > tr > td.c-actions {
+  text-align: center;
+}
+html[data-style] .main-table tbody > tr > td > a {
+  color: var(--zt-link);
+}
+html[data-style] .main-table tbody > tr > td > a:hover {
+  color: var(--zt-link-hover);
+}
+/* 表格操作列图标统一尺寸与基线对齐 */
+html[data-style] td.c-actions {
+  white-space: nowrap;
+}
+html[data-style] td.c-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0;
+  margin: 0 2px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--zt-text-muted);
+  border-radius: var(--zt-radius-sm);
+  vertical-align: middle;
+}
+html[data-style] td.c-actions .btn .icon,
+html[data-style] td.c-actions .btn > i {
+  font-size: 15px;
+  line-height: 1;
+}
+html[data-style] td.c-actions .btn:hover:not(.disabled) {
+  background-color: var(--zt-primary-pale);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-primary);
+}
+html[data-style] td.c-actions .btn.disabled,
+html[data-style] td.c-actions .btn[disabled] {
+  opacity: .32;
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--zt-text-muted);
+  cursor: not-allowed;
+}
+html[data-style] .table-footer .pager,
+html[data-style] .table-footer .table-statistic {
+  background-color: var(--zt-surface-bg);
+  color: var(--zt-text-muted);
+}
+html[data-style] .table-footer .pager:before {
+  background: linear-gradient(to right, transparent, var(--zt-surface-bg));
+}
+html[data-style] .table-footer .pager .btn,
+html[data-style] .table-footer .pager > li > a {
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .table-footer,
+html[data-style] .table-footer.fixed-footer {
+  background-color: var(--zt-surface-bg);
+  border-top: 1px solid var(--zt-border-soft);
+  color: var(--zt-text-body);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, .06);
+}
+html[data-style] .outer .table tfoot .btn:not(.btn-primary) {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-link);
+}
+html[data-style] .table-empty-tip {
+  background-color: var(--zt-surface-bg);
+  color: var(--zt-text-muted);
+}
+html[data-style] .tablesorter thead tr .header a {
+  color: var(--zt-text-ink);
+}
+html[data-style] .table.has-sort-head thead > tr > th > a {
+  color: var(--zt-text-ink);
+}
+html[data-style] .table.has-sort-head thead > tr > th > a.sort-up,
+html[data-style] .table.has-sort-head thead > tr > th > a.sort-down,
+html[data-style] .table.has-sort-head thead > tr > th > a:hover,
+html[data-style] .table.has-sort-head thead > tr > th > a.sort-up:before,
+html[data-style] .table.has-sort-head thead > tr > th > a.sort-down:after,
+html[data-style] .table.has-sort-head thead > tr > th > a:hover:before,
+html[data-style] .table.has-sort-head thead > tr > th > a:hover:after,
+html[data-style] .table.has-sort-head thead > tr > th > .headerSortUp a:after,
+html[data-style] .table.has-sort-head thead > tr > th > .headerSortDown a:after,
+html[data-style] .tablesorter thead tr .headerSortUp > a:after,
+html[data-style] .tablesorter thead tr .headerSortDown > a:after,
+html[data-style] .datatable.sortable .datatable-head-span .table > thead > tr > th.sort-down:after,
+html[data-style] .datatable.sortable .datatable-head-span .table > thead > tr > th.sort-up:after {
+  color: var(--zt-primary);
+}
+html[data-style] .datatable .table > thead > tr > th.col-hover {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .datatable tr.hover td.c-actions .more {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .datatable .datatable-head,
+html[data-style] .datatable .datatable-rows,
+html[data-style] .datatable .datatable-span.fixed-left,
+html[data-style] .datatable .datatable-span.fixed-right {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .datatable .datatable-head-span .table > thead > tr > th,
+html[data-style] .datatable .datatable-rows-span .table > tbody > tr > td {
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .pager {
+  color: var(--zt-text-muted);
+}
+html[data-style] .pager > li > a,
+html[data-style] .pager > li > span,
+html[data-style] .pagination > li > a,
+html[data-style] .pagination > li > span {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+  border-radius: var(--zt-radius-sm);
+}
+html[data-style] .pager > li > a:hover,
+html[data-style] .pagination > li > a:hover {
+  background-color: var(--zt-hover-bg);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-primary);
+}
+html[data-style] .pager > li.active > a,
+html[data-style] .pagination > li.active > a,
+html[data-style] .pagination > li.active > span {
+  background-color: var(--zt-primary-btn);
+  border-color: var(--zt-primary-btn);
+  color: #fff;
+}
+
+/* ==========================================================================
+ * 六、表单、按钮、下拉、弹窗、标签与告警
+ * ========================================================================== */
+html[data-style] .form-control,
+html[data-style] input[type="text"],
+html[data-style] input[type="password"],
+html[data-style] input[type="number"],
+html[data-style] input[type="email"],
+html[data-style] input[type="search"],
+html[data-style] input[type="url"],
+html[data-style] input[type="date"],
+html[data-style] select,
+html[data-style] textarea {
+  background-color: var(--zt-input-bg);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-ink);
+  border-radius: var(--zt-radius-sm);
+}
+html[data-style] .form-control:focus,
+html[data-style] input:focus,
+html[data-style] select:focus,
+html[data-style] textarea:focus {
+  border-color: var(--zt-primary);
+  box-shadow: var(--zt-focus-ring);
+}
+html[data-style] .form-control::placeholder,
+html[data-style] input::placeholder,
+html[data-style] textarea::placeholder {
+  color: var(--zt-text-muted);
+  opacity: .8;
+}
+html[data-style] .form-control[disabled],
+html[data-style] .form-control[readonly],
+html[data-style] fieldset[disabled] .form-control {
+  background-color: var(--zt-input-disabled-bg);
+  color: var(--zt-text-muted);
+}
+html[data-style] .input-group-addon {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-muted);
+}
+html[data-style] .table-form > tbody > tr > th,
+html[data-style] .control-label {
+  color: var(--zt-text-ink);
+}
+/* 修正 ZUI checkbox-primary 伪元素：:after 为方框，:before 为对勾 */
+html[data-style] .checkbox-primary > label:after,
+html[data-style] .radio-primary > label:after {
+  background-color: var(--zt-input-bg);
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .checkbox-primary.checked > label:after,
+html[data-style] .checkbox-primary > input:checked + label:after,
+html[data-style] .radio-primary.checked > label:after,
+html[data-style] .radio-primary > input:checked + label:after {
+  background-color: var(--zt-primary-btn);
+  border-color: var(--zt-primary-btn);
+}
+html[data-style] .checkbox-primary:hover > label:after,
+html[data-style] .radio-primary:hover > label:after {
+  border-color: var(--zt-primary);
+}
+html[data-style] .checkbox-primary > label:before,
+html[data-style] .radio-primary > label:before {
+  background: transparent;
+  border: 0;
+  color: #fff;
+}
+/* 表格原生 checkbox-inline 与表头 checkbox-primary 垂直居中对齐 */
+html[data-style] .table td .checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 0;
+  margin: 0;
+  line-height: 20px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+html[data-style] .table td .checkbox-inline input[type="checkbox"] {
+  position: static;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  accent-color: var(--zt-primary-btn);
+  cursor: pointer;
+}
+html[data-style] .main-table th.c-id .checkbox-primary {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+html[data-style] .main-table th.c-id .checkbox-primary > label {
+  padding-left: 20px;
+}
+html[data-style] .main-table th.c-id > a {
+  vertical-align: middle;
+}
+
+/* 按钮体系（拉开主次层次） */
+html[data-style] .btn {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-ink);
+  border-radius: var(--zt-radius-sm);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+html[data-style] .btn:hover,
+html[data-style] .btn:focus {
+  background-color: var(--zt-hover-bg);
+  border-color: var(--zt-primary-soft);
+  color: var(--zt-primary);
+}
+html[data-style] .btn-primary {
+  background-color: var(--zt-primary-btn);
+  border-color: var(--zt-primary-btn);
+  color: #fff;
+}
+html[data-style] .btn-primary:hover,
+html[data-style] .btn-primary:focus {
+  background-color: var(--zt-primary-btn-hover);
+  border-color: var(--zt-primary-btn-hover);
+  color: #fff;
+}
+html[data-style] .btn-primary:active,
+html[data-style] .btn-primary.active {
+  background-color: var(--zt-primary-btn-active);
+  border-color: var(--zt-primary-btn-active);
+  color: #fff;
+}
+html[data-style] .btn-secondary {
+  background-color: var(--zt-primary-pale);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-primary);
+}
+html[data-style] .btn-secondary:hover,
+html[data-style] .btn-secondary:focus {
+  background-color: var(--zt-hover-bg);
+  border-color: var(--zt-primary);
+  color: var(--zt-primary-dark);
+}
+html[data-style] .btn-info {
+  background-color: var(--zt-primary-pale);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-link);
+}
+html[data-style] .btn-info:hover,
+html[data-style] .btn-info:focus {
+  background-color: var(--zt-hover-bg);
+  border-color: var(--zt-primary-soft);
+  color: var(--zt-primary);
+}
+html[data-style] .btn-link {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--zt-link);
+}
+html[data-style] .btn-link:hover,
+html[data-style] .btn-link:focus {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-link-hover);
+}
+html[data-style] .btn-active-text {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--zt-primary);
+}
+html[data-style] .btn-active-text .text {
+  color: var(--zt-primary);
+}
+html[data-style] .btn-active-text .text:after {
+  border-bottom-color: var(--zt-primary);
+}
+html[data-style] .btn-active-text:hover,
+html[data-style] .btn-active-text.btn-active {
+  color: var(--zt-primary);
+  background-color: var(--zt-primary-pale);
+}
+html[data-style] .btn-icon {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--zt-text-body);
+}
+html[data-style] .btn-icon:hover {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-style] .btn-gray,
+html[data-style] .btn-default {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .btn-wide {
+  min-width: 96px;
+}
+/* 按钮组与输入框组合无缝圆角拼接 */
+html[data-style] .btn-group > .btn:not(:first-child):not(:last-child):not(.dropdown-toggle) {
+  border-radius: 0;
+}
+html[data-style] .btn-group > .btn:first-child:not(:last-child):not(.dropdown-toggle) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+html[data-style] .btn-group > .btn:last-child:not(:first-child),
+html[data-style] .btn-group > .dropdown-toggle:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+html[data-style] .input-group > .form-control:not(:first-child):not(:last-child),
+html[data-style] .input-group > .input-group-addon:not(:first-child):not(:last-child) {
+  border-radius: 0;
+}
+html[data-style] .input-group > .form-control:first-child:not(:last-child),
+html[data-style] .input-group > .input-group-addon:first-child:not(:last-child),
+html[data-style] .input-group > .input-group-btn:first-child > .btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+html[data-style] .input-group > .form-control:last-child:not(:first-child),
+html[data-style] .input-group > .input-group-addon:last-child:not(:first-child),
+html[data-style] .input-group > .input-group-btn:last-child > .btn {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* 下拉、弹窗、浮层、提示 */
+html[data-style] .dropdown-menu {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .dropdown-menu > li > a {
+  color: var(--zt-text-body);
+  border-radius: var(--zt-radius-sm);
+}
+html[data-style] .dropdown-menu > li > a:hover,
+html[data-style] .dropdown-menu > li > a:focus,
+html[data-style] .dropdown-menu > li.selected > a,
+html[data-style] .dropdown-menu > li.active > a {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-style] .dropdown-menu .divider {
+  background-color: var(--zt-border-soft);
+}
+html[data-style] .dropdown-header {
+  color: var(--zt-text-muted);
+}
+html[data-style] #dropMenu.search-list {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  box-shadow: var(--zt-shadow-soft);
+}
+html[data-style] #searchResult {
+  color: var(--zt-text-muted);
+}
+html[data-style] #searchResult ul > li:hover,
+html[data-style] #searchResult ul > li.active {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] #searchResult ul > li:first-child,
+html[data-style] #searchResult ul > li:last-child,
+html[data-style] #searchResult.show-more #defaultMenu > ul > li,
+html[data-style] #defaultMenu > .actions > a {
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .modal-content,
+html[data-style] .modal-dialog {
+  background-color: var(--zt-surface-bg);
+  color: var(--zt-text-body);
+  border-color: var(--zt-border-soft);
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-soft);
+}
+html[data-style] .modal-header {
+  border-bottom: 1px solid var(--zt-border-soft);
+  background-color: var(--zt-surface-warm);
+  border-radius: var(--zt-radius-card) var(--zt-radius-card) 0 0;
+}
+html[data-style] .modal-title {
+  color: var(--zt-text-ink);
+}
+html[data-style] .modal-footer {
+  border-top: 1px solid var(--zt-border-soft);
+  background-color: var(--zt-surface-warm2);
+  border-radius: 0 0 var(--zt-radius-card) var(--zt-radius-card);
+}
+html[data-style] .close {
+  color: var(--zt-text-muted);
+  text-shadow: none;
+  opacity: .85;
+}
+html[data-style] .close:hover {
+  color: var(--zt-text-ink);
+  opacity: 1;
+}
+html[data-style] .popover {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .popover-title {
+  background-color: var(--zt-surface-warm);
+  border-bottom-color: var(--zt-border-soft);
+  color: var(--zt-text-ink);
+}
+html[data-style] .popover.bottom > .arrow:after { border-bottom-color: var(--zt-surface-bg); }
+html[data-style] .popover.top > .arrow:after { border-top-color: var(--zt-surface-bg); }
+html[data-style] .popover.left > .arrow:after { border-left-color: var(--zt-surface-bg); }
+html[data-style] .popover.right > .arrow:after { border-right-color: var(--zt-surface-bg); }
+html[data-style] .nav-tabs {
+  border-bottom-color: var(--zt-border-soft);
+}
+html[data-style] .nav-tabs > li > a {
+  color: var(--zt-text-body);
+}
+html[data-style] .nav-tabs > li.active > a,
+html[data-style] .nav-tabs > li.active > a:hover,
+html[data-style] .nav-tabs > li.active > a:focus {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft) var(--zt-border-soft) transparent;
+  color: var(--zt-primary);
+}
+html[data-style] .nav-secondary > li > a {
+  color: var(--zt-text-body);
+}
+html[data-style] .nav-secondary > li.active > a {
+  color: var(--zt-primary);
+  border-bottom-color: var(--zt-primary);
+}
+
+/* 告警与徽章 */
+html[data-style] .alert-success {
+  background-color: var(--zt-success-bg);
+  border-color: var(--zt-success-border);
+  color: var(--zt-success-text);
+}
+html[data-style] .alert-warning {
+  background-color: var(--zt-warning-bg);
+  border-color: var(--zt-warning-border);
+  color: var(--zt-warning-text);
+}
+html[data-style] .alert-danger {
+  background-color: var(--zt-danger-bg);
+  border-color: var(--zt-danger-border);
+  color: var(--zt-danger-text);
+}
+html[data-style] .alert-info {
+  background-color: var(--zt-info-bg);
+  border-color: var(--zt-info-border);
+  color: var(--zt-info-text);
+}
+html[data-style] .label-primary {
+  background-color: var(--zt-primary-btn) !important;
+  color: #fff;
+}
+html[data-style] .label-primary.label-outline {
+  background-color: var(--zt-primary-pale) !important;
+  border-color: var(--zt-border-strong);
+  color: var(--zt-primary);
+}
+html[data-style] .label-pri-0 {
+  background-color: var(--zt-surface-warm2);
+  color: var(--zt-text-muted);
+  border: 1px solid var(--zt-border-soft);
+}
+html[data-style] .label-badge,
+html[data-style] .label-light {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-text-body);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .label-outline {
+  background-color: transparent;
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-body);
+}
+html[data-style] .label-id {
+  color: var(--zt-text-muted);
+  border-color: var(--zt-border-soft);
+  background-color: var(--zt-surface-warm);
+}
+html[data-style] .label-angle {
+  background-color: var(--zt-primary-pale);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-primary-deep);
+}
+html[data-style] .label-angle:before {
+  border-color: transparent transparent transparent var(--zt-border-strong);
+}
+html[data-style] .label-angle:after {
+  border-color: transparent transparent transparent var(--zt-primary-pale);
+}
+html[data-style] .progress {
+  background-color: var(--zt-surface-warm2);
+}
+html[data-style] .progress-bar {
+  background-color: var(--zt-primary-btn);
+}
+
+/* 暗色模式下语义状态文字亮度补偿 */
+html[data-theme="dark"] .status-wait { color: #a5b0c6; }
+html[data-theme="dark"] .status-doing,
+html[data-theme="dark"] .status-active { color: #6bb4ff; }
+html[data-theme="dark"] .status-done,
+html[data-theme="dark"] .status-resolved { color: #4cd07d; }
+html[data-theme="dark"] .status-pause,
+html[data-theme="dark"] .status-changed { color: #f2c14e; }
+html[data-theme="dark"] .status-delayed { color: #ff6b7a; }
+html[data-theme="dark"] .status-closed,
+html[data-theme="dark"] .status-cancel { color: #8c96ad; }
+
+/* ==========================================================================
+ * 七、全模块专项适配（覆盖 body 内 <style> 与模块 CSS 硬编码色）
+ * ========================================================================== */
+
+/* 7.1 仪表盘（block 模块） */
+html[data-style] #dashboard .panel {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+}
+html[data-style] .block-welcome .col-right .tiles {
+  border-left-color: var(--zt-border-soft);
+}
+html[data-style] .block-welcome .tile-title {
+  color: var(--zt-text-muted);
+}
+html[data-style] .block-welcome .tile-amount {
+  color: var(--zt-primary);
+}
+html[data-style] .block-statistic .types-line > li > div:before {
+  background: var(--zt-border-soft);
+}
+html[data-style] .block-statistic .types-line > li > div:after {
+  background: var(--zt-surface-bg);
+  border: 2px solid var(--zt-primary-soft);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
+}
+html[data-style] .block-statistic .types-line > li > div > small {
+  color: var(--zt-text-muted);
+}
+html[data-style] .block-statistic .types-line > li > div > span {
+  color: var(--zt-text-ink);
+}
+html[data-style] .block-statistic .product-info .type-value > strong {
+  color: var(--zt-text-ink);
+}
+html[data-style] .block-statistic .col-nav {
+  border-left-color: var(--zt-border-soft);
+}
+html[data-style] .block-statistic.block-sm .col-nav {
+  background: var(--zt-surface-warm);
+}
+html[data-style] .block-statistic .nav-secondary > li > a {
+  color: var(--zt-text-muted);
+}
+html[data-style] .block-statistic .nav-secondary > li.active > a {
+  color: var(--zt-text-ink);
+}
+html[data-style] .block-statistic .nav-secondary > li.active > a:before {
+  background: var(--zt-primary);
+}
+html[data-style] .status-bars .bar,
+html[data-style] .status-bars-h .bar {
+  background-color: var(--zt-primary-btn);
+}
+html[data-style] .status-bars .bar:after {
+  background-color: var(--zt-border-soft);
+}
+html[data-style] .status-bars-h > li {
+  border-left-color: var(--zt-border-soft);
+}
+html[data-style] .status-bars .title,
+html[data-style] .status-bars-h .title,
+html[data-style] .progress-pie .progress-info > small {
+  color: var(--zt-text-muted);
+}
+html[data-style] .status-bars .value,
+html[data-style] .status-bars-h .value,
+html[data-style] .progress-pie .progress-info > strong {
+  color: var(--zt-text-ink);
+}
+html[data-style] .block-flowchart .table > tbody > tr > td,
+html[data-style] .block-flowchart .table > tbody > tr > th,
+html[data-style] .block-flowchart .flowchart-title {
+  color: var(--zt-text-body);
+}
+html[data-style] .block-flowchart .flowchart-title {
+  color: var(--zt-text-ink);
+}
+html[data-style] .block-flowchart .table > tbody > tr:nth-child(even) > td {
+  background: var(--zt-surface-warm);
+}
+html[data-style] .block-flowchart .flowchart-step {
+  background-color: var(--zt-primary-btn);
+  color: #fff;
+}
+html[data-theme="dark"] .block-flowchart .table > thead > tr > th,
+html[data-theme="dark"] .block-flowchart .table > thead > tr > th > div {
+  background-image: none;
+}
+html[data-style] .block-todoes .todoes > li:hover {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .block-todoes .todo-time {
+  color: var(--zt-text-muted);
+}
+html[data-style] .block-todoes .todo-check {
+  background-color: var(--zt-input-bg);
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .block-todoes .todoes-form {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+}
+
+/* 7.2 看板（project/kanban & storykanban） */
+html[data-style] #kanban .boards .board:not(:last-child) {
+  border-right-color: var(--zt-border-soft);
+}
+html[data-style] #kanban .board-item {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+  border-radius: var(--zt-radius-sm);
+}
+html[data-style] #kanban .board-item:hover {
+  border-color: var(--zt-primary-soft);
+}
+html[data-style] #kanban .board-item .task-left {
+  color: var(--zt-text-muted);
+}
+html[data-style] #kanban .board.can-drop-in {
+  background-color: var(--zt-surface-warm) !important;
+}
+html[data-style] #kanban .board.drop-to {
+  background-color: var(--zt-drop-bg) !important;
+}
+html[data-style] #kanban.dragging .boards.dragging .board {
+  background-color: var(--zt-surface-warm2);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] #kanban .c-board {
+  border-bottom-color: var(--zt-border-soft);
+  color: var(--zt-text-ink);
+}
+html[data-style] #kanban th.c-board {
+  color: var(--zt-text-ink);
+}
+html[data-theme="dark"] #kanban .c-board.s-released {
+  border-color: #d0d7e6;
+}
+html[data-style] #kanban .c-boards,
+html[data-style] #kanban td.c-side {
+  border-bottom-color: var(--zt-border-soft);
+}
+html[data-style] #kanban tr.lane-collapsed > td.c-side {
+  border-bottom-color: var(--zt-border-strong);
+}
+
+/* 7.3 任务树、动态时间轴、路线图、测试、文档、透视表、搜索、自定义列 */
+html[data-style] #taskTree li > a > span.title {
+  color: var(--zt-text-ink);
+}
+html[data-style] #taskTree li > a > span.user {
+  color: var(--zt-text-muted);
+}
+html[data-style] #taskTree li.selected > a {
+  background-color: var(--zt-primary-pale);
+}
+html[data-style] #taskTree li.selected > a > span.title {
+  color: var(--zt-primary);
+}
+html[data-style] #taskTree ul > li:after,
+html[data-style] #taskTree ul > li:before,
+html[data-style] #taskTree ul > li.has-list:before {
+  border-color: var(--zt-border-strong);
+}
+html[data-style] #taskTree li > .list-toggle {
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .timeline > li .timeline-text,
+html[data-style] .timeline > li .timeline-date {
+  color: var(--zt-text-body);
+}
+html[data-style] .timeline > li:before,
+html[data-style] .timeline > li .timeline-tag {
+  border-color: var(--zt-border-soft);
+  background-color: var(--zt-surface-warm);
+}
+html[data-style] .roadmap .release-line > li > div,
+html[data-style] .roadmap .plan-item {
+  border-color: var(--zt-border-soft);
+  background-color: var(--zt-surface-bg);
+}
+html[data-style] .search-form > table > tbody > tr > td {
+  color: var(--zt-text-body);
+}
+html[data-style] #selectPeriod > .dropdown-header {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-text-ink);
+}
+html[data-style] .search-form input.date::placeholder {
+  color: var(--zt-text-muted);
+}
+html[data-style] .search-form .btn-expand-form:hover {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] #userQueries {
+  border-left-color: var(--zt-border-soft);
+}
+html[data-style] #userQueries .label {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-text-body);
+}
+html[data-style] #userQueries .label:hover {
+  background-color: var(--zt-primary-btn);
+  color: #fff;
+}
+html[data-style] .cols-list,
+html[data-style] .cols-list .col,
+html[data-style] .cols-list .col .title-bar,
+html[data-style] .cols-list .col.drag-shadow {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .cols-list .col .title-bar {
+  background-color: var(--zt-surface-warm);
+}
+html[data-style] .cols-list .col:hover,
+html[data-style] .cols-list .col:hover .title-bar {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .cols-list .col .label-hide,
+html[data-style] .cols-list .col.disabled .label-show {
+  color: var(--zt-primary);
+}
+html[data-style] .cols-list .col.drop-to,
+html[data-style] .cols-list .col.drag-from {
+  background-color: var(--zt-active-row-bg);
+}
+html[data-style] .files-grid .file,
+html[data-style] .doc-lib-item,
+html[data-style] .lib-box,
+html[data-style] .doc-content {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .files-grid .file:hover {
+  background-color: var(--zt-hover-bg);
+}
+html[data-style] .pivot-table table th {
+  background-color: var(--zt-surface-warm);
+  color: var(--zt-text-ink);
+}
+html[data-style] .pivot-table table td {
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .table-steps .step-group > td,
+html[data-style] .table-steps input.form-control {
+  background-color: var(--zt-input-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-ink);
+}
+html[data-style] #tutorialModal .modal-content,
+html[data-style] .m-misc-changelog .article-content,
+html[data-style] .m-install-index .modal-dialog,
+html[data-style] .m-upgrade-execute .modal-dialog {
+  background-color: var(--zt-surface-bg);
+  color: var(--zt-text-body);
+}
+html[data-style] .modal-dialog .table > tbody > tr > td,
+html[data-style] .modal-dialog .table > tbody > tr > th {
+  border-color: var(--zt-border-soft);
+}
+html[data-style] #securityNotice {
+  border-radius: var(--zt-radius-card);
+  box-shadow: var(--zt-shadow-soft) !important;
+  padding: 14px 16px;
+}
+html[data-style] #securityNotice .icon-info-sign {
+  font-size: 26px;
+  width: 36px;
+}
+
+/* ==========================================================================
+ * 八、第三方组件全覆盖（Chosen / Datetimepicker / KindEditor / SimpleMDE / UEditor / Uploader）
+ * ========================================================================== */
+
+/* Chosen */
+html[data-style] .chosen-container-single .chosen-single,
+html[data-style] .chosen-container-multi .chosen-choices {
+  background: var(--zt-input-bg);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-ink);
+  border-radius: var(--zt-radius-sm);
+  box-shadow: none;
+}
+html[data-style] .chosen-container-active .chosen-single,
+html[data-style] .chosen-container-active.chosen-with-drop .chosen-single,
+html[data-style] .chosen-container-active .chosen-choices {
+  border-color: var(--zt-primary);
+  box-shadow: var(--zt-focus-ring);
+}
+html[data-style] .chosen-container .chosen-drop {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-strong);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .chosen-container .chosen-results {
+  color: var(--zt-text-body);
+}
+html[data-style] .chosen-container .chosen-results li.highlighted {
+  background: var(--zt-primary-btn);
+  color: #fff;
+}
+html[data-style] .chosen-container-single .chosen-search input[type="text"] {
+  background-color: var(--zt-input-bg);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-ink);
+}
+html[data-style] .chosen-container-multi .chosen-choices li.search-choice {
+  background: var(--zt-primary-pale);
+  border-color: var(--zt-border-strong);
+  color: var(--zt-text-ink);
+}
+html[data-style] .chosen-container-multi .chosen-choices li.search-field input[type="text"] {
+  color: var(--zt-text-ink);
+}
+
+/* Datetimepicker */
+html[data-style] .datetimepicker {
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .datetimepicker table tr td.day:hover,
+html[data-style] .datetimepicker table tr td span:hover,
+html[data-style] .datetimepicker thead tr:first-child th:hover,
+html[data-style] .datetimepicker tfoot th:hover {
+  background-color: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+html[data-style] .datetimepicker table tr td.active,
+html[data-style] .datetimepicker table tr td.active:hover,
+html[data-style] .datetimepicker table tr td span.active,
+html[data-style] .datetimepicker table tr td span.active:hover {
+  background-color: var(--zt-primary-btn) !important;
+  color: #fff !important;
+}
+html[data-style] .datetimepicker table tr td.old,
+html[data-style] .datetimepicker table tr td.new {
+  color: var(--zt-text-muted);
+}
+
+/* KindEditor 外壳（iframe 内容由 wenyn-themes.js 实时注入） */
+html[data-style] .ke-container {
+  background-color: var(--zt-surface-bg) !important;
+  border-color: var(--zt-border-strong) !important;
+  border-radius: var(--zt-radius-sm);
+  overflow: hidden;
+}
+html[data-style] .ke-toolbar {
+  background-color: var(--zt-surface-warm) !important;
+  border-bottom-color: var(--zt-border-soft) !important;
+}
+html[data-style] .ke-edit,
+html[data-style] .ke-edit-textarea {
+  background-color: var(--zt-input-bg) !important;
+  color: var(--zt-text-ink) !important;
+}
+html[data-style] .ke-statusbar {
+  background-color: var(--zt-surface-warm2) !important;
+  border-top-color: var(--zt-border-soft) !important;
+  color: var(--zt-text-muted) !important;
+}
+html[data-style] .ke-menu,
+html[data-style] .ke-dialog-content,
+html[data-style] .ke-dialog-body {
+  background-color: var(--zt-surface-bg) !important;
+  border-color: var(--zt-border-strong) !important;
+  color: var(--zt-text-body) !important;
+}
+html[data-style] .ke-dialog-header,
+html[data-style] .ke-dialog-footer {
+  background-color: var(--zt-surface-warm) !important;
+  border-color: var(--zt-border-soft) !important;
+  color: var(--zt-text-ink) !important;
+}
+html[data-theme="dark"] .ke-toolbar .ke-icon {
+  filter: invert(0.84) hue-rotate(180deg);
+}
+html[data-theme="dark"] .ke-toolbar .ke-outline.ke-on,
+html[data-theme="dark"] .ke-toolbar .ke-outline:hover {
+  background-color: var(--zt-hover-bg) !important;
+  border-color: var(--zt-primary-soft) !important;
+}
+
+/* SimpleMDE Markdown */
+html[data-style] .editor-toolbar {
+  background-color: var(--zt-surface-warm);
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .editor-toolbar a {
+  color: var(--zt-text-ink) !important;
+}
+html[data-style] .editor-toolbar a:hover,
+html[data-style] .editor-toolbar a.active {
+  background-color: var(--zt-hover-bg);
+  border-color: var(--zt-border-soft);
+}
+html[data-style] .CodeMirror,
+html[data-style] .editor-preview,
+html[data-style] .editor-preview-side {
+  background-color: var(--zt-input-bg);
+  color: var(--zt-text-ink);
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .CodeMirror-cursor {
+  border-left-color: var(--zt-text-ink);
+}
+html[data-style] .CodeMirror-selected {
+  background-color: var(--zt-selection-bg);
+}
+
+/* UEditor 外壳 */
+html[data-style] .edui-default .edui-editor {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-strong);
+}
+html[data-style] .edui-default .edui-editor-toolbarboxouter,
+html[data-style] .edui-default .edui-editor-bottomContainer {
+  background: var(--zt-surface-warm);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-theme="dark"] .edui-default .edui-icon {
+  filter: invert(0.84) hue-rotate(180deg);
+}
+
+/* Uploader */
+html[data-style] .uploader,
+html[data-style] .uploader-files,
+html[data-style] .file-list {
+  background-color: var(--zt-surface-bg);
+  border-color: var(--zt-border-soft);
+  color: var(--zt-text-body);
+}
+html[data-style] .uploader .file-list .file:hover {
+  background-color: var(--zt-hover-bg);
+}
+
+/* ==========================================================================
+ * 九、历史富文本内容暗色可读性兜底
+ * ========================================================================== */
+html[data-theme="dark"] .article-content [style*="color:#000"],
+html[data-theme="dark"] .article-content [style*="color: #000"],
+html[data-theme="dark"] .article-content [style*="color:#333"],
+html[data-theme="dark"] .article-content [style*="color: #333"],
+html[data-theme="dark"] .article-content [style*="color:black"],
+html[data-theme="dark"] .article-content [style*="color: black"],
+html[data-theme="dark"] .article-content [style*="rgb(0, 0, 0)"],
+html[data-theme="dark"] .detail-content [style*="color:#000"],
+html[data-theme="dark"] .detail-content [style*="color: #000"],
+html[data-theme="dark"] .detail-content [style*="color:#333"],
+html[data-theme="dark"] .detail-content [style*="color: #333"],
+html[data-theme="dark"] .detail-content [style*="color:black"],
+html[data-theme="dark"] .detail-content [style*="color: black"],
+html[data-theme="dark"] .detail-content [style*="rgb(0, 0, 0)"] {
+  color: var(--zt-text-body) !important;
+}
+html[data-theme="dark"] .article-content [style*="background:#fff"],
+html[data-theme="dark"] .article-content [style*="background: #fff"],
+html[data-theme="dark"] .article-content [style*="background-color:#fff"],
+html[data-theme="dark"] .article-content [style*="background-color: #fff"],
+html[data-theme="dark"] .article-content [style*="background-color:white"],
+html[data-theme="dark"] .article-content [style*="background-color: white"],
+html[data-theme="dark"] .article-content [style*="rgb(255, 255, 255)"],
+html[data-theme="dark"] .detail-content [style*="background:#fff"],
+html[data-theme="dark"] .detail-content [style*="background: #fff"],
+html[data-theme="dark"] .detail-content [style*="background-color:#fff"],
+html[data-theme="dark"] .detail-content [style*="background-color: #fff"],
+html[data-theme="dark"] .detail-content [style*="background-color:white"],
+html[data-theme="dark"] .detail-content [style*="background-color: white"],
+html[data-theme="dark"] .detail-content [style*="rgb(255, 255, 255)"] {
+  background-color: transparent !important;
+}
+
+/* ==========================================================================
+ * 十、主题切换双圆钮、风格双色徽章弹层、用户下拉平铺区与登录页按钮
+ * ========================================================================== */
+.wy-theme-nav-item {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding: 0 2px;
+}
+.wy-theme-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  cursor: pointer;
+  line-height: 1;
+  transition: background-color .16s ease, transform .16s ease, border-color .16s ease;
+  vertical-align: middle;
+}
+.wy-theme-btn:hover,
+.wy-theme-btn:focus {
+  background: rgba(255, 255, 255, .26);
+  border-color: rgba(255, 255, 255, .45);
+  color: #fff;
+  outline: none;
+  transform: scale(1.06);
+}
+.wy-theme-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.wy-theme-btn .wy-icon-sun { display: none; color: #ffd97d; }
+.wy-theme-btn .wy-icon-moon { display: block; }
+html[data-theme="dark"] .wy-theme-btn .wy-icon-sun { display: block; }
+html[data-theme="dark"] .wy-theme-btn .wy-icon-moon { display: none; }
+
+.wy-style-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--zt-primary);
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .18);
+  pointer-events: none;
+}
+
+/* 登录页右上角主题按钮 */
+.wy-login-theme-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.wy-login-theme-bar .wy-theme-btn {
+  border-color: var(--zt-border-strong);
+  background: var(--zt-surface-warm);
+  color: var(--zt-text-ink);
+}
+.wy-login-theme-bar .wy-theme-btn:hover {
+  border-color: var(--zt-primary);
+  background: var(--zt-hover-bg);
+  color: var(--zt-primary);
+}
+.wy-login-theme-bar .wy-theme-btn .wy-icon-sun {
+  color: #d98a00;
+}
+html[data-theme="dark"] .wy-login-theme-bar .wy-theme-btn .wy-icon-sun {
+  color: #ffd97d;
+}
+
+/* 风格选择浮层（挂载在 body 末尾，fixed 定位防止裁切） */
+.wy-style-popover {
+  position: fixed;
+  top: 54px;
+  right: 12px;
+  width: 284px;
+  max-width: calc(100vw - 20px);
+  z-index: 1080;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: var(--zt-surface-bg);
+  border: 1px solid var(--zt-border-soft);
+  box-shadow: var(--zt-shadow-soft);
+  color: var(--zt-text-body);
+  display: none;
+}
+.wy-style-popover.is-open {
+  display: block;
+}
+.wy-style-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--zt-border-soft);
+  font-size: 12px;
+  color: var(--zt-text-muted);
+}
+.wy-style-popover-head strong {
+  font-size: 13px;
+  color: var(--zt-text-ink);
+}
+.wy-style-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  margin: 2px 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--zt-text-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .14s ease, border-color .14s ease;
+}
+.wy-style-option:hover {
+  background-color: var(--zt-hover-bg);
+}
+.wy-style-option.is-active {
+  background-color: var(--zt-primary-pale);
+  border-color: var(--zt-primary-soft);
+  color: var(--zt-text-ink);
+}
+.wy-style-swatch {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin-right: 10px;
+  border: 2px solid var(--zt-surface-bg);
+  box-shadow: 0 0 0 1px var(--zt-border-strong);
+}
+.wy-style-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wy-style-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zt-text-ink);
+  line-height: 1.3;
+}
+.wy-style-badge {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 500;
+  border-radius: 9999px;
+  background: var(--zt-primary-pale);
+  color: var(--zt-primary);
+  border: 1px solid var(--zt-border-soft);
+}
+.wy-style-sub {
+  font-size: 11px;
+  color: var(--zt-text-muted);
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.wy-style-check {
+  flex: 0 0 18px;
+  color: var(--zt-primary);
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wy-style-option.is-active .wy-style-check {
+  opacity: 1;
+}
+.wy-style-popover-foot {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--zt-border-soft);
+}
+.wy-style-reset {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px dashed var(--zt-border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zt-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.wy-style-reset:hover {
+  border-color: var(--zt-primary);
+  color: var(--zt-primary);
+  background: var(--zt-hover-bg);
+}
+
+/* 移动端宽列表工具条在桌面端隐藏 */
+.wy-mobile-list-bar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style] body,
+  html[data-style] .btn,
+  html[data-style] #navbar .nav > li > a,
+  .wy-theme-btn,
+  .wy-style-option {
+    transition: none !important;
+  }
+}

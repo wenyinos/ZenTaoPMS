@@ -216,33 +216,38 @@ $(function()
         initTableHeader();
     });
 
-    // Init dashboard
-    $('#dashboard').sortable(
+    // Init dashboard（移动端单列触控滑屏禁用拖拽，避免劫持滑屏及污染 body overflow）
+    var isMobileOrTouch = $(window).width() < 1280 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if(!isMobileOrTouch)
     {
-        selector: '.panel',
-        trigger: '.panel-heading,.panel-move-handler',
-        containerSelector: '.col-main,.col-side',
-        start: function()
+        $('#dashboard').sortable(
         {
-            $('body').css('overflow', 'hidden');
-        },
-        finish: function(e)
-        {
-            $('body').css('overflow', 'auto');
-            var newOrders = [];
-            var isSideCol = e.element.parent().is('.col-side');
-            e.list.each(function(index, data)
+            selector: '.panel',
+            trigger: '.panel-heading,.panel-move-handler',
+            containerSelector: '.col-main,.col-side',
+            start: function()
             {
-                newOrders.push(data.item.data('id'));
-            });
-            sortBlocks(newOrders, function()
+                $('body').css('overflow', 'hidden');
+            },
+            finish: function(e)
             {
-                resizeBlock(e.element.data('id'), isSideCol ? 4 : 8);
-            });
-            
-            e.element.toggleClass('block-sm', isSideCol);
-        }
-    }).on('click', '.refresh-panel', function()
+                $('body').css('overflow', '');
+                var newOrders = [];
+                var isSideCol = e.element.parent().is('.col-side');
+                e.list.each(function(index, data)
+                {
+                    newOrders.push(data.item.data('id'));
+                });
+                sortBlocks(newOrders, function()
+                {
+                    resizeBlock(e.element.data('id'), isSideCol ? 4 : 8);
+                });
+
+                e.element.toggleClass('block-sm', isSideCol);
+            }
+        });
+    }
+    $('#dashboard').on('click', '.refresh-panel', function()
     {
         refreshBlock($(this).closest('.panel'));
     });

@@ -20,9 +20,73 @@
   <div class='main-header'>
     <h2><?php echo html::icon($lang->icons['user']);?> <?php echo $lang->my->profile;?></h2>
     <div class='actions pull-right'>
-      <?php echo html::a($this->createLink('my', 'editprofile'), $lang->user->editProfile, '', "class='btn btn-primary'");?>
+      <?php echo html::a($this->createLink('my', 'editprofile'), $lang->user->editProfile, '_top', "class='btn btn-primary'");?>
     </div>
   </div>
+  <?php
+  $avatarUrl = commonModel::getAvatarUrl(isset($user->avatar) ? $user->avatar : '');
+  $hasCustomAvatar = !empty($user->avatar) && strpos($avatarUrl, 'default-avatar.svg') === false;
+  ?>
+  <div class='wy-avatar-panel'>
+    <img class='wy-avatar-preview js-current-user-avatar' id='wyProfileAvatarPreview' src='<?php echo $avatarUrl;?>' alt='' />
+    <div class='wy-avatar-meta'>
+      <div class='wy-avatar-actions'>
+        <input type='file' id='wyProfileAvatarInput' accept='image/jpeg,image/png,image/webp,image/gif' style='display:none;' />
+        <button type='button' class='btn btn-sm btn-secondary' id='wyProfileAvatarBtn'><?php echo $lang->user->uploadAvatar;?></button>
+        <button type='button' class='btn btn-sm' id='wyProfileAvatarReset' <?php if(!$hasCustomAvatar) echo "style='display:none;'";?>><?php echo $lang->user->resetAvatar;?></button>
+        <span class='wy-avatar-msg text-muted' id='wyProfileAvatarMsg'></span>
+      </div>
+      <div class='wy-avatar-tip text-muted'><?php echo $lang->user->avatarTip;?></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var input = document.getElementById('wyProfileAvatarInput');
+    var btn   = document.getElementById('wyProfileAvatarBtn');
+    var reset = document.getElementById('wyProfileAvatarReset');
+    var prev  = document.getElementById('wyProfileAvatarPreview');
+    var msg   = document.getElementById('wyProfileAvatarMsg');
+    function syncAll(url) {
+      prev.src = url;
+      var docs = [document];
+      try { if(window.parent && window.parent !== window && window.parent.document) docs.push(window.parent.document); } catch(e) {}
+      for(var d = 0; d < docs.length; d++) {
+        var imgs = docs[d].querySelectorAll('.js-current-user-avatar');
+        for(var i = 0; i < imgs.length; i++) imgs[i].src = url;
+      }
+    }
+    btn.addEventListener('click', function(){ input.click(); });
+    input.addEventListener('change', function(){
+      if(!input.files || !input.files[0]) return;
+      if(input.files[0].size > 2 * 1024 * 1024) { msg.textContent = '图片不能超过 2MB'; return; }
+      msg.textContent = '上传中...';
+      var fd = new FormData();
+      fd.append('avatar', input.files[0]);
+      fetch(<?php echo json_encode($this->createLink('my', 'ajaxUploadAvatar'));?>, {method:'POST', body:fd, credentials:'same-origin'})
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if(res && res.result === 'success') {
+            syncAll(res.url + (res.url.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now());
+            reset.style.display = '';
+            msg.textContent = '已更新';
+          } else { msg.textContent = (res && res.message) || '上传失败'; }
+        }).catch(function(){ msg.textContent = '网络错误，请重试'; });
+      input.value = '';
+    });
+    reset.addEventListener('click', function(){
+      msg.textContent = '处理中...';
+      fetch(<?php echo json_encode($this->createLink('my', 'ajaxResetAvatar'));?>, {method:'POST', credentials:'same-origin'})
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if(res && res.result === 'success') {
+            syncAll(res.url);
+            reset.style.display = 'none';
+            msg.textContent = '已恢复默认头像';
+          } else { msg.textContent = (res && res.message) || '操作失败'; }
+        }).catch(function(){ msg.textContent = '网络错误，请重试'; });
+    });
+  })();
+  </script>
   <table class='table table-borderless table-data'>
     <tr>
       <th class='rowhead w-100px'><?php echo $lang->user->dept;?></th>

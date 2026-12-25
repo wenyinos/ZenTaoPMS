@@ -1,22 +1,22 @@
-/* WenYinOS UI 10.1 登录页（底色改为 WenYin 紫渐变） */
-body {background: #6f42c1 linear-gradient(160deg, #4a2c82 0%, #6f42c1 55%, #8b5fd6 100%);}
+/* WenYinOS 登录页（响应四套正交明暗主题变量） */
+body {background: var(--zt-gradient-login, #6f42c1 linear-gradient(160deg, #4a2c82 0%, #6f42c1 55%, #8b5fd6 100%)); min-height: 100vh;}
 #main {}
-#login {max-width: 600px!important; margin: 0 auto; margin-top: 5%;}
-#loginPanel {background: #fff; overflow: hidden; box-shadow: 0 0 20px 0 rgba(74,44,130,.28); border-radius: 3px;}
-#loginPanel > header {padding: 20px; border-bottom: 1px #eee solid; position: relative;}
-#loginPanel > header > h2 {font-size: 16px; margin: 0; line-height: 32px;}
-#loginPanel > header > .actions {position: absolute; right: 20px; top: 20px;}
+#login {max-width: 620px!important; margin: 0 auto; margin-top: 6%;}
+#loginPanel {background: var(--zt-surface-bg, #fff); overflow: hidden; box-shadow: var(--zt-shadow-soft, 0 12px 32px rgba(0,0,0,.28)); border: 1px solid var(--zt-border-soft, rgba(255,255,255,.15)); border-radius: var(--zt-radius-card, 10px);}
+#loginPanel > header {padding: 18px 20px; border-bottom: 1px solid var(--zt-border-soft, #eee); background: var(--zt-surface-warm, #f6f2fa); position: relative;}
+#loginPanel > header > h2 {font-size: 16px; margin: 0; line-height: 32px; color: var(--zt-text-ink, #2d2140);}
+#loginPanel > header > .actions {position: absolute; right: 16px; top: 18px; display: flex; align-items: center;}
 #loginPanel > .table-row {margin: 20px 0;}
-#loginPanel .table-form > tbody > tr > th {width: 60px;}
+#loginPanel .table-form > tbody > tr > th {width: 60px; color: var(--zt-text-ink, #2d2140);}
 html[lang='en'] #loginPanel .table-form > tbody > tr > th {width: 80px;}
 #loginPanel form {margin-right: 40px;}
-#loginPanel > footer {background: #f3edf9; padding: 20px; color: #6b5b8a}
-#loginPanel > footer a {display: inline-block; margin-left: 5px;}
-#info {margin-top: 10px; color: #fff;}
+#loginPanel > footer {background: var(--zt-surface-warm2, #f3edf9); padding: 16px 20px; color: var(--zt-text-muted, #6b5b8a); border-top: 1px solid var(--zt-border-soft, #eee);}
+#loginPanel > footer a {display: inline-block; margin-left: 5px; color: var(--zt-link, #5b34a8);}
+#info {margin-top: 12px; color: rgba(255,255,255,.88);}
 #info .btn + .btn {margin-left: 5px;}
-#poweredby {float: none; color: #eee; text-align: center; margin: 10px auto;}
+#poweredby {float: none; color: rgba(255,255,255,.78); text-align: center; margin: 10px auto;}
 #poweredby a {color: #fff;}
-#keeplogin label {font-weight: normal;}
+#keeplogin label {font-weight: normal; color: var(--zt-text-body, #504a5e);}
 .popover {max-width: 500px}
 .popover-content {padding: 0; width: 297px}
 .btn-submit {min-width: 70px}
